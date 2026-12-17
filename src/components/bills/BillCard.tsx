@@ -4,7 +4,7 @@ import { Pencil, Split, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import type { Bill } from "@/lib/fixtures";
+import type { Bill } from "@/domain/schemas";
 import {
   formatPercent,
   formatRelativeDate,
@@ -65,7 +65,7 @@ export const BillCard = ({ bill, onEdit, onDelete }: BillCardProps) => {
         <Button
           aria-label={`Split ${title}`}
           nativeButton={false}
-          render={<Link to="/results" />}
+          render={<Link search={{ billId: bill.id }} to="/results" />}
           size="sm"
           variant="secondary"
         >
@@ -76,8 +76,16 @@ export const BillCard = ({ bill, onEdit, onDelete }: BillCardProps) => {
         <div className="flex items-center gap-1">
           <Button
             aria-label={`Edit ${title}`}
-            onClick={() => onEdit?.(bill.id)}
+            disabled={!onEdit}
+            onClick={
+              onEdit
+                ? () => {
+                    onEdit(bill.id);
+                  }
+                : undefined
+            }
             size="icon-sm"
+            title={onEdit ? undefined : "Edit bill coming soon"}
             type="button"
             variant="ghost"
           >
@@ -86,7 +94,14 @@ export const BillCard = ({ bill, onEdit, onDelete }: BillCardProps) => {
           <Button
             aria-label={`Delete ${title}`}
             className="text-muted-foreground hover:text-destructive"
-            onClick={() => onDelete?.(bill.id)}
+            disabled={!onDelete}
+            onClick={
+              onDelete
+                ? () => {
+                    onDelete(bill.id);
+                  }
+                : undefined
+            }
             size="icon-sm"
             type="button"
             variant="ghost"

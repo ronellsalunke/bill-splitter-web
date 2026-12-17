@@ -1,16 +1,45 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Calculator, Plus, ReceiptText } from "lucide-react";
+import { useState } from "react";
 
 import { BillCard } from "@/components/bills/BillCard";
 import { EmptyState } from "@/components/bills/EmptyState";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { FIXTURE_BILLS } from "@/lib/fixtures";
+import { useBillsStore } from "@/stores/bills-store";
 
 const IndexPage = () => {
-  const bills = FIXTURE_BILLS;
+  const bills = useBillsStore((state) => state.bills);
+  const deleteBill = useBillsStore((state) => state.deleteBill);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
   const hasBills = bills.length > 0;
+  const pendingDeleteBill =
+    pendingDeleteId === null
+      ? undefined
+      : bills.find((bill) => bill.id === pendingDeleteId);
+  const pendingDeleteTitle = pendingDeleteBill
+    ? pendingDeleteBill.occasion.trim() || pendingDeleteBill.paidBy
+    : "";
+
+  const handleConfirmDelete = (): void => {
+    if (!pendingDeleteBill) {
+      return;
+    }
+    deleteBill(pendingDeleteBill.id);
+    setPendingDeleteId(null);
+  };
 
   return (
     <section className="space-y-6">
@@ -22,7 +51,12 @@ const IndexPage = () => {
           </Badge>
         </div>
 
-        <Button size="default" type="button">
+        <Button
+          disabled
+          size="default"
+          title="Add bill form coming soon"
+          type="button"
+        >
           <Plus aria-hidden="true" />
           <span>add bill</span>
         </Button>
@@ -31,13 +65,13 @@ const IndexPage = () => {
       {hasBills ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {bills.map((bill) => (
-            <BillCard bill={bill} key={bill.id} />
+            <BillCard bill={bill} key={bill.id} onDelete={setPendingDeleteId} />
           ))}
         </div>
       ) : (
         <EmptyState
           action={
-            <Button type="button">
+            <Button disabled title="Add bill form coming soon" type="button">
               <Plus aria-hidden="true" />
               <span>add bill</span>
             </Button>
@@ -78,6 +112,34 @@ const IndexPage = () => {
           </div>
         )}
       </div>
+
+      <AlertDialog
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDeleteId(null);
+          }
+        }}
+        open={pendingDeleteBill !== undefined}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>delete bill?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Remove &ldquo;{pendingDeleteTitle}&rdquo; from this outing? This
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              variant="destructive"
+            >
+              delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 };

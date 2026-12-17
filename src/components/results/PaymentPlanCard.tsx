@@ -2,7 +2,7 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import type { PaymentPlan } from "@/lib/fixtures";
+import type { PaymentPlan } from "@/domain/schemas";
 import { formatMoney, splitMoneyParts } from "@/lib/format";
 
 export interface PaymentPlanCardProps {
@@ -13,6 +13,14 @@ export const PaymentPlanCard = ({ plan }: PaymentPlanCardProps) => {
   const totalParts = splitMoneyParts(plan.totalOwedPaise);
   const itemCountLabel =
     plan.breakdown.length === 1 ? "1 item" : `${plan.breakdown.length} items`;
+
+  const breakdownCounts = new Map<string, number>();
+  const breakdownRows = plan.breakdown.map((item) => {
+    const baseKey = `${item.billId}-${item.itemName}-${item.paidBy}`;
+    const occurrence = (breakdownCounts.get(baseKey) ?? 0) + 1;
+    breakdownCounts.set(baseKey, occurrence);
+    return { item, key: `${baseKey}-${occurrence}` };
+  });
 
   return (
     <Card className="gap-0 py-0">
@@ -75,12 +83,12 @@ export const PaymentPlanCard = ({ plan }: PaymentPlanCardProps) => {
 
             <div className="border-t px-4 py-3">
               <ul className="space-y-2">
-                {plan.breakdown.map((item) => {
+                {breakdownRows.map(({ item, key }) => {
                   const occasionLabel = item.occasion.trim() || item.paidBy;
                   return (
                     <li
                       className="flex items-start justify-between gap-3 text-xs"
-                      key={`${item.billId}-${item.itemName}-${item.paidBy}`}
+                      key={key}
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <p className="text-foreground truncate font-medium">
