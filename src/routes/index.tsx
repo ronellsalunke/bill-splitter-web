@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Calculator, Plus, ReceiptText } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { BillCard } from "@/components/bills/BillCard";
 import { EmptyState } from "@/components/bills/EmptyState";
@@ -39,6 +40,7 @@ const IndexPage = () => {
     }
     deleteBill(pendingDeleteBill.id);
     setPendingDeleteId(null);
+    toast.success("bill deleted");
   };
 
   return (

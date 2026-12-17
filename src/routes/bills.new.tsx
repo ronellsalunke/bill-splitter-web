@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 
 import { BillForm } from "@/components/bills/BillForm";
 import { ReceiptUpload } from "@/components/bills/ReceiptUpload";
@@ -15,6 +16,7 @@ const NewBillPage = () => {
 
   const handleSubmitBill = (bill: Bill): void => {
     addBill(bill);
+    toast.success("bill added");
     void navigate({ to: "/" });
   };
 

@@ -7,6 +7,7 @@ import {
 import { Option, Schema } from "effect";
 import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
+import { toast } from "sonner";
 
 import { BillForm } from "@/components/bills/BillForm";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ const EditBillPage = () => {
     if (!meta.isDefaultValue) {
       updateBill(updatedBill);
     }
+    toast.success("bill updated");
     void navigate({ to: "/" });
   };
 
