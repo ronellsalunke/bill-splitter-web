@@ -39,6 +39,7 @@ export default defineConfig({
       rules: {
         "func-style": "off",
         "import/consistent-type-specifier-style": "off",
+        "import/no-namespace": "off",
       },
     },
   ],
