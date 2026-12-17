@@ -42,7 +42,10 @@ const decodeBillFromForm = Schema.decodeUnknownSync(BillFormToDomain);
 export interface BillFormProps {
   readonly initialValues?: BillFormValues;
   readonly outingSuggestions: ReadonlyArray<string>;
-  readonly onSubmitBill: (bill: Bill) => void;
+  readonly onSubmitBill: (
+    bill: Bill,
+    meta: { readonly isDefaultValue: boolean }
+  ) => void;
   readonly onCancel: () => void;
   readonly submitLabel?: string;
 }
@@ -94,11 +97,11 @@ export const BillForm = ({
 
   const form = useBillForm({
     defaultValues,
-    onSubmit: ({ value }) => {
+    onSubmit: ({ formApi, value }) => {
       const bill = decodeBillFromForm(value);
       isSavingRef.current = true;
       try {
-        onSubmitBill(bill);
+        onSubmitBill(bill, { isDefaultValue: formApi.state.isDefaultValue });
       } catch (error) {
         isSavingRef.current = false;
         throw error;

@@ -9,7 +9,10 @@ export const BillFormValidator =
 
 export const useBillForm = (options: {
   readonly defaultValues: BillFormValues;
-  readonly onSubmit: (params: { readonly value: BillFormValues }) => void;
+  readonly onSubmit: (params: {
+    readonly value: BillFormValues;
+    readonly formApi: { readonly state: { readonly isDefaultValue: boolean } };
+  }) => void;
 }) =>
   useForm({
     defaultValues: options.defaultValues,

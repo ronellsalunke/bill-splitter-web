@@ -444,4 +444,90 @@ describe("BillFormValuesSchema (Standard Schema V1) and BillFormToDomain", () =>
     expect(second.paidBy).toBe("");
     expect(second.items).toHaveLength(1);
   });
+
+  it("round-trips an existing multi-item bill losslessly through BillFormToDomain", () => {
+    const existingBill: Bill = {
+      amountPaidPaise: Paise.make(142_575),
+      createdAt: "2026-12-17T18:30:00.000Z",
+      id: "bill-edit-1",
+      items: [
+        {
+          consumedBy: ["Alice", "Bob", "Charlie"],
+          id: "item-edit-1",
+          name: "Margherita Pizza",
+          quantity: 2,
+          unitPricePaise: Paise.make(45_005),
+        },
+        {
+          consumedBy: ["Bob"],
+          id: "item-edit-2",
+          name: "Iced Coffee",
+          quantity: 1,
+          unitPricePaise: Paise.make(18_050),
+        },
+      ],
+      occasion: "Friday Dinner",
+      paidBy: "Alice",
+      participants: ["Alice", "Bob", "Charlie"],
+      serviceCharge: 0.125,
+      taxRate: 0.05,
+    };
+
+    const formValues = encodeBillForm(existingBill);
+    expect(formValues).toEqual({
+      amountPaid: "1425.75",
+      createdAt: "2026-12-17T18:30:00.000Z",
+      id: "bill-edit-1",
+      items: [
+        {
+          consumedBy: ["Alice", "Bob", "Charlie"],
+          id: "item-edit-1",
+          name: "Margherita Pizza",
+          price: "450.05",
+          quantity: 2,
+        },
+        {
+          consumedBy: ["Bob"],
+          id: "item-edit-2",
+          name: "Iced Coffee",
+          price: "180.50",
+          quantity: 1,
+        },
+      ],
+      occasion: "Friday Dinner",
+      paidBy: "Alice",
+      participants: ["Alice", "Bob", "Charlie"],
+      serviceChargePercent: "12.5",
+      taxRatePercent: "5",
+    });
+
+    const roundTripped = decodeBillForm(formValues);
+    expect(roundTripped).toEqual(existingBill);
+  });
+
+  it("preserves paidBy and consumers not listed in participants on edit round-trip", () => {
+    const legacyBill: Bill = {
+      amountPaidPaise: Paise.make(50_000),
+      createdAt: "2026-12-17T19:00:00.000Z",
+      id: "bill-edit-edge",
+      items: [
+        {
+          consumedBy: ["Alice", "Guest"],
+          id: "item-edge-1",
+          name: "Shared Platter",
+          quantity: 1,
+          unitPricePaise: Paise.make(50_000),
+        },
+      ],
+      occasion: "",
+      paidBy: "ExternalPayer",
+      participants: ["Alice"],
+      serviceCharge: 0,
+      taxRate: 0,
+    };
+
+    const formValues = encodeBillForm(legacyBill);
+    const roundTripped = decodeBillForm(formValues);
+    expect(roundTripped).toEqual(legacyBill);
+  });
 });

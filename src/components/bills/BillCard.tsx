@@ -13,11 +13,10 @@ import {
 
 export interface BillCardProps {
   bill: Bill;
-  onEdit?: (billId: string) => void;
   onDelete?: (billId: string) => void;
 }
 
-export const BillCard = ({ bill, onEdit, onDelete }: BillCardProps) => {
+export const BillCard = ({ bill, onDelete }: BillCardProps) => {
   const title = bill.occasion.trim() || bill.paidBy;
   const relativeDate = formatRelativeDate(bill.createdAt);
   const { whole, fraction } = splitMoneyParts(bill.amountPaidPaise);
@@ -76,17 +75,11 @@ export const BillCard = ({ bill, onEdit, onDelete }: BillCardProps) => {
         <div className="flex items-center gap-1">
           <Button
             aria-label={`Edit ${title}`}
-            disabled={!onEdit}
-            onClick={
-              onEdit
-                ? () => {
-                    onEdit(bill.id);
-                  }
-                : undefined
+            nativeButton={false}
+            render={
+              <Link params={{ billId: bill.id }} to="/bills/$billId/edit" />
             }
             size="icon-sm"
-            title={onEdit ? undefined : "Edit bill coming soon"}
-            type="button"
             variant="ghost"
           >
             <Pencil aria-hidden="true" />
