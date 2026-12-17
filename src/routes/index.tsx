@@ -52,10 +52,9 @@ const IndexPage = () => {
         </div>
 
         <Button
-          disabled
+          nativeButton={false}
+          render={<Link to="/bills/new" />}
           size="default"
-          title="Add bill form coming soon"
-          type="button"
         >
           <Plus aria-hidden="true" />
           <span>add bill</span>
@@ -71,7 +70,7 @@ const IndexPage = () => {
       ) : (
         <EmptyState
           action={
-            <Button disabled title="Add bill form coming soon" type="button">
+            <Button nativeButton={false} render={<Link to="/bills/new" />}>
               <Plus aria-hidden="true" />
               <span>add bill</span>
             </Button>

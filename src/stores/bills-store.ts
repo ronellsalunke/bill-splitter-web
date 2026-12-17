@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect";
+import { Option, Schema, SchemaTransformation } from "effect";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { PersistStorage, StorageValue } from "zustand/middleware";
@@ -10,6 +10,24 @@ import { normalizeName } from "@/domain/split-engine";
 export const BILLS_STORAGE_KEY = "bill-splitter-outing";
 export const BILLS_STORAGE_VERSION = 1;
 
+const LegacyRateToPercentRate = Schema.Finite.check(
+  Schema.isGreaterThanOrEqualTo(0)
+).pipe(
+  Schema.decodeTo(
+    Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 0 })),
+    SchemaTransformation.transform({
+      decode: (rate) => Math.min(1, rate),
+      encode: (rate) => rate,
+    })
+  )
+);
+
+const PersistedBillSchema = Schema.Struct({
+  ...BillSchema.fields,
+  serviceCharge: LegacyRateToPercentRate,
+  taxRate: LegacyRateToPercentRate,
+});
+
 const hasUniqueBillIds = Schema.makeFilter(
   (bills: ReadonlyArray<Bill>) =>
     new Set(bills.map((bill) => bill.id)).size === bills.length ||
@@ -17,7 +35,7 @@ const hasUniqueBillIds = Schema.makeFilter(
 );
 
 const PersistedBillsStateSchema = Schema.Struct({
-  bills: Schema.Array(BillSchema).check(hasUniqueBillIds),
+  bills: Schema.Array(PersistedBillSchema).check(hasUniqueBillIds),
 });
 
 const PersistedBillsEnvelopeSchema = Schema.Struct({

@@ -115,6 +115,31 @@ describe("useBillsStore", () => {
     expect(useBillsStore.getState().bills).toEqual([bill]);
   });
 
+  it("preserves legacy persisted outings with rates above 1 by clamping to 1", async () => {
+    const legacyBill = {
+      ...makeBill({ id: "bill-legacy", occasion: "Legacy Dinner" }),
+      serviceCharge: 1.5,
+      taxRate: 1.25,
+    };
+    storage.setItem(
+      BILLS_STORAGE_KEY,
+      JSON.stringify({
+        state: { bills: [legacyBill] },
+        version: BILLS_STORAGE_VERSION,
+      })
+    );
+
+    await useBillsStore.persist.rehydrate();
+    expect(useBillsStore.getState().bills).toEqual([
+      makeBill({
+        id: "bill-legacy",
+        occasion: "Legacy Dinner",
+        serviceCharge: 1,
+        taxRate: 1,
+      }),
+    ]);
+  });
+
   it("degrades safely to empty bills on corrupt JSON in localStorage", async () => {
     useBillsStore.getState().addBill(makeBill());
     storage.setItem(BILLS_STORAGE_KEY, "{not valid json");

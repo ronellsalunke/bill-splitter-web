@@ -2,17 +2,27 @@ import { Arbitrary, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
+  BillFormToDomain,
+  BillFormValuesSchema,
   BillItemSchema,
   BillSchema,
+  createEmptyBillFormValues,
   Paise,
+  PercentStringToRate,
   RupeeStringToPaise,
 } from "@/domain/schemas";
+import type { Bill, BillFormValues } from "@/domain/schemas";
 
 const decodePaise = Schema.decodeUnknownSync(Paise);
 const decodeRupeeString = Schema.decodeUnknownSync(RupeeStringToPaise);
 const encodeRupeeString = Schema.encodeSync(RupeeStringToPaise);
+const decodePercentRate = Schema.decodeUnknownSync(PercentStringToRate);
+const encodePercentRate = Schema.encodeSync(PercentStringToRate);
 const decodeBillItem = Schema.decodeUnknownSync(BillItemSchema);
 const decodeBill = Schema.decodeUnknownSync(BillSchema);
+const decodeBillForm = Schema.decodeUnknownSync(BillFormToDomain);
+const encodeBillForm = Schema.encodeSync(BillFormToDomain);
+const BillFormStandardSchema = Schema.toStandardSchemaV1(BillFormValuesSchema);
 const BillJsonSchema = Schema.fromJsonString(BillSchema);
 const decodeBillJson = Schema.decodeUnknownSync(BillJsonSchema);
 const encodeBillJson = Schema.encodeSync(BillJsonSchema);
@@ -152,12 +162,14 @@ describe("BillItemSchema and BillSchema", () => {
     expect(() => decodeBill({ ...validBill, paidBy: " Asha" })).toThrow();
     expect(() => decodeBill({ ...validBill, items: [] })).toThrow();
     expect(() => decodeBill({ ...validBill, taxRate: -0.01 })).toThrow();
+    expect(() => decodeBill({ ...validBill, taxRate: 1.01 })).toThrow();
     expect(() =>
       decodeBill({ ...validBill, serviceCharge: Number.NaN })
     ).toThrow();
     expect(() =>
       decodeBill({ ...validBill, serviceCharge: Infinity })
     ).toThrow();
+    expect(() => decodeBill({ ...validBill, serviceCharge: 1.5 })).toThrow();
   });
 });
 
@@ -195,5 +207,241 @@ describe("Schema formal property-based tests (effect/Arbitrary)", () => {
       202_602,
       250
     );
+  });
+
+  it("satisfies lossless PercentStringToRate round-trip across 250 runs", () => {
+    const rateArb = Arbitrary.map(
+      Arbitrary.schema(
+        Schema.Int.check(Schema.isBetween({ maximum: 1_000_000, minimum: 0 }))
+      ),
+      (scaled) => scaled / 1_000_000
+    );
+
+    runProperty(
+      rateArb,
+      (rate) => {
+        const encoded = encodePercentRate(rate);
+        const decoded = decodePercentRate(encoded);
+        return decoded === rate && /^\d+(?:\.\d{1,4})?$/u.test(encoded);
+      },
+      202_603,
+      250
+    );
+  });
+
+  it("satisfies lossless BillFormToDomain round-trip across 250 runs", () => {
+    const TrimmedNonEmpty = Schema.String.check(
+      Schema.isTrimmed(),
+      Schema.isNonEmpty()
+    );
+    const TrimmedString = Schema.String.check(Schema.isTrimmed());
+    const ScaledRateInt = Schema.Int.check(
+      Schema.isBetween({ maximum: 1_000_000, minimum: 0 })
+    );
+
+    const FormCompatibleBillArb = Arbitrary.map(
+      Arbitrary.schema(
+        Schema.Struct({
+          amountPaidPaise: Paise,
+          createdAt: Schema.String,
+          id: Schema.String,
+          items: Schema.Array(
+            Schema.Struct({
+              consumedBy: Schema.Array(TrimmedNonEmpty).check(
+                Schema.isMinLength(1)
+              ),
+              id: Schema.String,
+              name: TrimmedNonEmpty,
+              quantity: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+              unitPricePaise: Paise,
+            })
+          ).check(Schema.isMinLength(1)),
+          occasion: TrimmedString,
+          paidBy: TrimmedNonEmpty,
+          participants: Schema.Array(TrimmedNonEmpty),
+          serviceChargeScaled: ScaledRateInt,
+          taxRateScaled: ScaledRateInt,
+        })
+      ),
+      ({ serviceChargeScaled, taxRateScaled, ...rest }): Bill => ({
+        ...rest,
+        serviceCharge: serviceChargeScaled / 1_000_000,
+        taxRate: taxRateScaled / 1_000_000,
+      })
+    );
+
+    runProperty(
+      FormCompatibleBillArb,
+      (bill) => {
+        const encoded = encodeBillForm(bill);
+        const decoded = decodeBillForm(encoded);
+        expect(decoded).toEqual(bill);
+        return true;
+      },
+      202_604,
+      250
+    );
+  });
+});
+
+describe("PercentStringToRate schema", () => {
+  it("decodes valid percent strings to fractional rates", () => {
+    expect(decodePercentRate("")).toBe(0);
+    expect(decodePercentRate("   ")).toBe(0);
+    expect(decodePercentRate("0")).toBe(0);
+    expect(decodePercentRate("5")).toBe(0.05);
+    expect(decodePercentRate("12.5")).toBe(0.125);
+    expect(decodePercentRate("14")).toBe(0.14);
+    expect(decodePercentRate("100")).toBe(1);
+    expect(decodePercentRate("100.0000")).toBe(1);
+    expect(decodePercentRate("0.0001")).toBe(1e-6);
+  });
+
+  it("encodes fractional rates to clean percent strings without float noise", () => {
+    expect(encodePercentRate(0)).toBe("0");
+    expect(encodePercentRate(0.05)).toBe("5");
+    expect(encodePercentRate(0.14)).toBe("14");
+    expect(encodePercentRate(0.125)).toBe("12.5");
+    expect(encodePercentRate(0.0755)).toBe("7.55");
+    expect(encodePercentRate(1e-6)).toBe("0.0001");
+    expect(encodePercentRate(1)).toBe("100");
+  });
+
+  it("rejects negative, > 100, and malformed percent strings", () => {
+    for (const invalid of [
+      "-1",
+      "-0.5",
+      "100.0001",
+      "101",
+      "12.",
+      ".5",
+      "abc",
+      "12.12345",
+      "1e2",
+      "+5",
+    ]) {
+      expect(() => decodePercentRate(invalid)).toThrow();
+    }
+  });
+});
+
+describe("BillFormValuesSchema (Standard Schema V1) and BillFormToDomain", () => {
+  const validItemDraft = {
+    consumedBy: ["Alice", "Bob"],
+    id: "item-1",
+    name: "Masala Dosa",
+    price: "600",
+    quantity: 2,
+  };
+
+  const validDraft: BillFormValues = {
+    amountPaid: "1260.00",
+    createdAt: "2026-12-17T18:00:00.000Z",
+    id: "bill-1",
+    items: [validItemDraft],
+    occasion: "Dinner at Cafe",
+    paidBy: "Alice",
+    participants: ["Alice", "Bob"],
+    serviceChargePercent: "",
+    taxRatePercent: "5",
+  };
+
+  it("validates valid drafts via Standard Schema V1", () => {
+    const result = BillFormStandardSchema["~standard"].validate(validDraft);
+    expect("value" in result).toBe(true);
+    if ("value" in result) {
+      expect(result.value).toEqual(validDraft);
+    }
+  });
+
+  it("reports issues for invalid drafts via Standard Schema V1", () => {
+    const invalidCases: Array<BillFormValues> = [
+      { ...validDraft, paidBy: "" },
+      { ...validDraft, paidBy: "   " },
+      { ...validDraft, amountPaid: "12." },
+      { ...validDraft, amountPaid: "-5" },
+      { ...validDraft, taxRatePercent: "-5" },
+      { ...validDraft, taxRatePercent: "12." },
+      { ...validDraft, serviceChargePercent: "101" },
+      { ...validDraft, items: [] },
+      {
+        ...validDraft,
+        items: [{ ...validItemDraft, name: "   " }],
+      },
+      {
+        ...validDraft,
+        items: [{ ...validItemDraft, price: "12." }],
+      },
+      {
+        ...validDraft,
+        items: [{ ...validItemDraft, quantity: 0 }],
+      },
+      {
+        ...validDraft,
+        items: [{ ...validItemDraft, consumedBy: [] }],
+      },
+    ];
+
+    for (const draft of invalidCases) {
+      const result = BillFormStandardSchema["~standard"].validate(draft);
+      expect("issues" in result && result.issues !== undefined).toBe(true);
+    }
+  });
+
+  it("decodes BillFormValues to Bill and trims strings while preserving IDs", () => {
+    const decoded = decodeBillForm({
+      ...validDraft,
+      items: [
+        {
+          ...validItemDraft,
+          consumedBy: [" Alice ", " Bob "],
+          name: "  Masala Dosa  ",
+          price: " 600.50 ",
+        },
+      ],
+      occasion: "  Dinner at Cafe  ",
+      paidBy: "  Alice  ",
+      participants: [" Alice ", "  ", " Bob "],
+      taxRatePercent: "14",
+    });
+
+    expect(decoded).toEqual({
+      amountPaidPaise: Paise.make(126_000),
+      createdAt: "2026-12-17T18:00:00.000Z",
+      id: "bill-1",
+      items: [
+        {
+          consumedBy: ["Alice", "Bob"],
+          id: "item-1",
+          name: "Masala Dosa",
+          quantity: 2,
+          unitPricePaise: Paise.make(60_050),
+        },
+      ],
+      occasion: "Dinner at Cafe",
+      paidBy: "Alice",
+      participants: ["Alice", "Bob"],
+      serviceCharge: 0,
+      taxRate: 0.14,
+    });
+  });
+
+  it("creates empty bill form values with unique UUIDs and deduplicated participants", () => {
+    const first = createEmptyBillFormValues([
+      " Alice ",
+      "bob",
+      "ALICE",
+      "  ",
+      "Charlie",
+    ]);
+    const second = createEmptyBillFormValues();
+
+    expect(first.id).not.toBe(second.id);
+    expect(first.items[0]?.id).not.toBe(second.items[0]?.id);
+    expect(first.participants).toEqual(["Alice", "bob", "Charlie"]);
+    expect(first.items[0]?.consumedBy).toEqual(["Alice", "bob", "Charlie"]);
+    expect(second.participants).toEqual([]);
+    expect(second.paidBy).toBe("");
+    expect(second.items).toHaveLength(1);
   });
 });

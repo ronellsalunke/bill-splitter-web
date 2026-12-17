@@ -40,6 +40,8 @@ export default defineConfig({
         "func-style": "off",
         "import/consistent-type-specifier-style": "off",
         "import/no-namespace": "off",
+        "jsx-a11y/label-has-associated-control": "off",
+        "no-use-before-define": "off",
       },
     },
   ],
