@@ -20,6 +20,9 @@ export const Paise = Schema.Int.pipe(
 );
 export type Paise = typeof Paise.Type;
 
+export const SignedPaise = Schema.Int.pipe(Schema.brand("SignedPaise"));
+export type SignedPaise = typeof SignedPaise.Type;
+
 export const RupeeStringToPaise = Schema.String.pipe(
   Schema.decodeTo(
     Paise,
@@ -219,8 +222,10 @@ export const BillItemFormValuesSchema = Schema.Struct({
       message: "Quantity must be at least 1",
     })
   ),
-  consumedBy: Schema.Array(nonBlankString("Consumer name is required")).check(
-    Schema.isMinLength(1, { message: "Select at least one consumer" })
+  consumedBy: Schema.mutable(
+    Schema.Array(nonBlankString("Consumer name is required")).check(
+      Schema.isMinLength(1, { message: "Select at least one consumer" })
+    )
   ),
 });
 export type BillItemFormValues = typeof BillItemFormValuesSchema.Type;
@@ -229,13 +234,15 @@ export const BillFormValuesSchema = Schema.Struct({
   id: Schema.String,
   createdAt: Schema.String,
   occasion: Schema.String,
-  participants: Schema.Array(Schema.String),
+  participants: Schema.mutable(Schema.Array(Schema.String)),
   paidBy: nonBlankString("Paid by is required"),
   amountPaid: ValidRupeeString,
   taxRatePercent: ValidPercentString,
   serviceChargePercent: ValidPercentString,
-  items: Schema.Array(BillItemFormValuesSchema).check(
-    Schema.isMinLength(1, { message: "Add at least one item" })
+  items: Schema.mutable(
+    Schema.Array(BillItemFormValuesSchema).check(
+      Schema.isMinLength(1, { message: "Add at least one item" })
+    )
   ),
 });
 export type BillFormValues = typeof BillFormValuesSchema.Type;

@@ -1,9 +1,25 @@
-import { useForm } from "@tanstack/react-form";
+import { useBlocker } from "@tanstack/react-router";
 import { Schema } from "effect";
-import { Save } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { Plus, Save } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
 
+import { BillSummaryStrip } from "@/components/bills/BillSummaryStrip";
+import { ItemFields } from "@/components/bills/ItemFields";
 import { ParticipantsBar } from "@/components/bills/ParticipantsBar";
+import {
+  getFieldErrorMessage,
+  useBillForm,
+} from "@/components/bills/use-bill-form";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,15 +33,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import {
-  BillFormToDomain,
-  BillFormValuesSchema,
-  createEmptyBillFormValues,
-} from "@/domain/schemas";
+import { BillFormToDomain, createEmptyBillFormValues } from "@/domain/schemas";
 import type { Bill, BillFormValues } from "@/domain/schemas";
 import { normalizeName } from "@/domain/split-engine";
 
-const BillFormValidator = Schema.toStandardSchemaV1(BillFormValuesSchema);
 const decodeBillFromForm = Schema.decodeUnknownSync(BillFormToDomain);
 
 export interface BillFormProps {
@@ -35,26 +46,6 @@ export interface BillFormProps {
   readonly onCancel: () => void;
   readonly submitLabel?: string;
 }
-
-const getFieldErrorMessage = (
-  errors: ReadonlyArray<unknown>
-): string | undefined => {
-  for (const error of errors) {
-    if (typeof error === "string" && error.length > 0) {
-      return error;
-    }
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "message" in error &&
-      typeof error.message === "string" &&
-      error.message.length > 0
-    ) {
-      return error.message;
-    }
-  }
-  return undefined;
-};
 
 const addUniqueName = (
   list: ReadonlyArray<string>,
@@ -86,28 +77,6 @@ const resolveCanonicalName = (
   return existing ?? trimmed;
 };
 
-const mergeUniqueNames = (
-  primary: ReadonlyArray<string>,
-  secondary: ReadonlyArray<string>
-): Array<string> => {
-  const seen = new Set<string>();
-  const merged: Array<string> = [];
-  for (const list of [primary, secondary]) {
-    for (const rawName of list) {
-      const trimmed = rawName.trim();
-      if (trimmed.length === 0) {
-        continue;
-      }
-      const key = normalizeName(trimmed);
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push(trimmed);
-      }
-    }
-  }
-  return merged;
-};
-
 export const BillForm = ({
   initialValues,
   outingSuggestions,
@@ -121,16 +90,26 @@ export const BillForm = ({
     [initialValues]
   );
   const [useCustomPayer, setUseCustomPayer] = useState(false);
+  const isSavingRef = useRef(false);
 
-  const form = useForm({
+  const form = useBillForm({
     defaultValues,
     onSubmit: ({ value }) => {
       const bill = decodeBillFromForm(value);
-      onSubmitBill(bill);
+      isSavingRef.current = true;
+      try {
+        onSubmitBill(bill);
+      } catch (error) {
+        isSavingRef.current = false;
+        throw error;
+      }
     },
-    validators: {
-      onSubmit: BillFormValidator,
-    },
+  });
+
+  const blocker = useBlocker({
+    enableBeforeUnload: () => !isSavingRef.current && form.state.isDirty,
+    shouldBlockFn: () => !isSavingRef.current && form.state.isDirty,
+    withResolver: true,
   });
 
   const occasionId = `${formIdPrefix}-occasion`;
@@ -173,182 +152,276 @@ export const BillForm = ({
   };
 
   return (
-    <form
-      className="space-y-6"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        void form.handleSubmit();
-      }}
-    >
-      <form.Field name="participants">
-        {(field) => (
-          <ParticipantsBar
-            onAdd={handleAddParticipant}
-            onRemove={handleRemoveParticipant}
-            participants={field.state.value}
-            suggestions={outingSuggestions}
-          />
-        )}
-      </form.Field>
+    <>
+      <form
+        className="space-y-6"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void form.handleSubmit();
+        }}
+      >
+        <form.Field name="participants">
+          {(field) => (
+            <ParticipantsBar
+              onAdd={handleAddParticipant}
+              onRemove={handleRemoveParticipant}
+              participants={field.state.value}
+              suggestions={outingSuggestions}
+            />
+          )}
+        </form.Field>
 
-      <Separator />
+        <Separator />
 
-      <Card className="gap-4">
-        <CardHeader>
-          <CardTitle className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase">
-            PAYMENT
-          </CardTitle>
-        </CardHeader>
+        <Card className="gap-4">
+          <CardHeader>
+            <CardTitle className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase">
+              PAYMENT
+            </CardTitle>
+          </CardHeader>
 
-        <CardContent className="space-y-4">
-          <form.Field name="occasion">
-            {(field) => (
-              <div className="space-y-1.5">
-                <Label
-                  className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                  htmlFor={occasionId}
-                >
-                  OCCASION
-                </Label>
-                <Input
-                  id={occasionId}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => {
-                    field.handleChange(event.target.value);
+          <CardContent className="space-y-4">
+            <form.Field name="occasion">
+              {(field) => (
+                <div className="space-y-1.5">
+                  <Label
+                    className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
+                    htmlFor={occasionId}
+                  >
+                    OCCASION
+                  </Label>
+                  <Input
+                    id={occasionId}
+                    name={field.name}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => {
+                      field.handleChange(event.target.value);
+                    }}
+                    placeholder="Dinner, outing, groceries"
+                    type="text"
+                    value={field.state.value}
+                  />
+                </div>
+              )}
+            </form.Field>
+
+            <form.Subscribe selector={(state) => state.values.participants}>
+              {(participants) => (
+                <form.Field name="paidBy">
+                  {(field) => {
+                    const errorMessage = getFieldErrorMessage(
+                      field.state.meta.errors
+                    );
+                    const hasError = errorMessage !== undefined;
+                    const resolvedPaidBy = resolveCanonicalName(
+                      participants,
+                      field.state.value
+                    );
+                    const payerOptions =
+                      resolvedPaidBy.length > 0 &&
+                      !participants.some(
+                        (participant) =>
+                          normalizeName(participant) ===
+                          normalizeName(resolvedPaidBy)
+                      )
+                        ? [...participants, resolvedPaidBy]
+                        : participants;
+                    const selectPlaceholder =
+                      payerOptions.length > 0
+                        ? "select person"
+                        : "add participants first";
+
+                    const commitCustomPayer = (): void => {
+                      const canonical = resolveCanonicalName(
+                        participants,
+                        field.state.value
+                      );
+                      if (canonical !== field.state.value) {
+                        field.handleChange(canonical);
+                      }
+                      if (canonical.length > 0) {
+                        handleAddParticipant(canonical);
+                      }
+                    };
+
+                    return (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label
+                            className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
+                            htmlFor={paidById}
+                          >
+                            PAID BY
+                          </Label>
+                          <button
+                            className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+                            onClick={() => {
+                              if (useCustomPayer) {
+                                commitCustomPayer();
+                              }
+                              setUseCustomPayer((prev) => !prev);
+                            }}
+                            type="button"
+                          >
+                            {useCustomPayer
+                              ? "choose from participants"
+                              : "enter custom name"}
+                          </button>
+                        </div>
+
+                        {useCustomPayer ? (
+                          <Input
+                            aria-describedby={
+                              hasError ? paidByErrorId : undefined
+                            }
+                            aria-invalid={hasError}
+                            autoComplete="off"
+                            id={paidById}
+                            name={field.name}
+                            onBlur={() => {
+                              field.handleBlur();
+                              commitCustomPayer();
+                            }}
+                            onChange={(event) => {
+                              field.handleChange(event.target.value);
+                            }}
+                            placeholder="Type payer name..."
+                            type="text"
+                            value={field.state.value}
+                          />
+                        ) : (
+                          <Select
+                            disabled={payerOptions.length === 0}
+                            name={field.name}
+                            onValueChange={(nextValue) => {
+                              if (typeof nextValue === "string") {
+                                field.handleChange(nextValue);
+                              }
+                            }}
+                            value={resolvedPaidBy || null}
+                          >
+                            <SelectTrigger
+                              aria-describedby={
+                                hasError ? paidByErrorId : undefined
+                              }
+                              aria-invalid={hasError}
+                              className="w-full"
+                              id={paidById}
+                            >
+                              <SelectValue placeholder={selectPlaceholder} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {payerOptions.map((participant) => (
+                                <SelectItem
+                                  key={normalizeName(participant)}
+                                  value={participant}
+                                >
+                                  {participant}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+
+                        {hasError ? (
+                          <p
+                            className="text-destructive text-xs"
+                            id={paidByErrorId}
+                            role="alert"
+                          >
+                            {errorMessage}
+                          </p>
+                        ) : null}
+                      </div>
+                    );
                   }}
-                  placeholder="Dinner, outing, groceries"
-                  type="text"
-                  value={field.state.value}
-                />
-              </div>
-            )}
-          </form.Field>
+                </form.Field>
+              )}
+            </form.Subscribe>
 
-          <form.Subscribe selector={(state) => state.values.participants}>
-            {(participants) => (
-              <form.Field name="paidBy">
+            <form.Field name="amountPaid">
+              {(field) => {
+                const errorMessage = getFieldErrorMessage(
+                  field.state.meta.errors
+                );
+                const hasError = errorMessage !== undefined;
+                return (
+                  <div className="space-y-1.5">
+                    <Label
+                      className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
+                      htmlFor={amountPaidId}
+                    >
+                      AMOUNT PAID
+                    </Label>
+                    <Input
+                      aria-describedby={
+                        hasError ? amountPaidErrorId : undefined
+                      }
+                      aria-invalid={hasError}
+                      autoComplete="off"
+                      className="tabular-nums"
+                      id={amountPaidId}
+                      inputMode="decimal"
+                      name={field.name}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => {
+                        field.handleChange(event.target.value);
+                      }}
+                      placeholder="0.00"
+                      type="text"
+                      value={field.state.value}
+                    />
+                    {hasError ? (
+                      <p
+                        className="text-destructive text-xs"
+                        id={amountPaidErrorId}
+                        role="alert"
+                      >
+                        {errorMessage}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              }}
+            </form.Field>
+
+            <div className="grid grid-cols-2 gap-4">
+              <form.Field name="taxRatePercent">
                 {(field) => {
                   const errorMessage = getFieldErrorMessage(
                     field.state.meta.errors
                   );
                   const hasError = errorMessage !== undefined;
-                  const resolvedPaidBy = resolveCanonicalName(
-                    participants,
-                    field.state.value
-                  );
-                  const payerOptions =
-                    resolvedPaidBy.length > 0 &&
-                    !participants.some(
-                      (participant) =>
-                        normalizeName(participant) ===
-                        normalizeName(resolvedPaidBy)
-                    )
-                      ? [...participants, resolvedPaidBy]
-                      : participants;
-                  const selectPlaceholder =
-                    payerOptions.length > 0
-                      ? "select person"
-                      : "add participants first";
-
-                  const commitCustomPayer = (): void => {
-                    const canonical = resolveCanonicalName(
-                      participants,
-                      field.state.value
-                    );
-                    if (canonical !== field.state.value) {
-                      field.handleChange(canonical);
-                    }
-                    if (canonical.length > 0) {
-                      handleAddParticipant(canonical);
-                    }
-                  };
-
                   return (
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <Label
-                          className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                          htmlFor={paidById}
-                        >
-                          PAID BY
-                        </Label>
-                        <button
-                          className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
-                          onClick={() => {
-                            if (useCustomPayer) {
-                              commitCustomPayer();
-                            }
-                            setUseCustomPayer((prev) => !prev);
-                          }}
-                          type="button"
-                        >
-                          {useCustomPayer
-                            ? "choose from participants"
-                            : "enter custom name"}
-                        </button>
-                      </div>
-
-                      {useCustomPayer ? (
-                        <Input
-                          aria-describedby={
-                            hasError ? paidByErrorId : undefined
-                          }
-                          aria-invalid={hasError}
-                          autoComplete="off"
-                          id={paidById}
-                          name={field.name}
-                          onBlur={() => {
-                            field.handleBlur();
-                            commitCustomPayer();
-                          }}
-                          onChange={(event) => {
-                            field.handleChange(event.target.value);
-                          }}
-                          placeholder="Type payer name..."
-                          type="text"
-                          value={field.state.value}
-                        />
-                      ) : (
-                        <Select
-                          disabled={payerOptions.length === 0}
-                          name={field.name}
-                          onValueChange={(nextValue) => {
-                            if (typeof nextValue === "string") {
-                              field.handleChange(nextValue);
-                            }
-                          }}
-                          value={resolvedPaidBy || null}
-                        >
-                          <SelectTrigger
-                            aria-describedby={
-                              hasError ? paidByErrorId : undefined
-                            }
-                            aria-invalid={hasError}
-                            className="w-full"
-                            id={paidById}
-                          >
-                            <SelectValue placeholder={selectPlaceholder} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {payerOptions.map((participant) => (
-                              <SelectItem
-                                key={normalizeName(participant)}
-                                value={participant}
-                              >
-                                {participant}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-
+                      <Label
+                        className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
+                        htmlFor={taxRateId}
+                      >
+                        TAX (%)
+                      </Label>
+                      <Input
+                        aria-describedby={hasError ? taxRateErrorId : undefined}
+                        aria-invalid={hasError}
+                        autoComplete="off"
+                        className="tabular-nums"
+                        id={taxRateId}
+                        inputMode="decimal"
+                        name={field.name}
+                        onBlur={field.handleBlur}
+                        onChange={(event) => {
+                          field.handleChange(event.target.value);
+                        }}
+                        placeholder="0"
+                        type="text"
+                        value={field.state.value}
+                      />
                       {hasError ? (
                         <p
                           className="text-destructive text-xs"
-                          id={paidByErrorId}
+                          id={taxRateErrorId}
                           role="alert"
                         >
                           {errorMessage}
@@ -358,484 +431,186 @@ export const BillForm = ({
                   );
                 }}
               </form.Field>
-            )}
-          </form.Subscribe>
 
-          <form.Field name="amountPaid">
-            {(field) => {
-              const errorMessage = getFieldErrorMessage(
-                field.state.meta.errors
-              );
-              const hasError = errorMessage !== undefined;
-              return (
-                <div className="space-y-1.5">
-                  <Label
-                    className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                    htmlFor={amountPaidId}
-                  >
-                    AMOUNT PAID
-                  </Label>
-                  <Input
-                    aria-describedby={hasError ? amountPaidErrorId : undefined}
-                    aria-invalid={hasError}
-                    autoComplete="off"
-                    className="tabular-nums"
-                    id={amountPaidId}
-                    inputMode="decimal"
-                    name={field.name}
-                    onBlur={field.handleBlur}
-                    onChange={(event) => {
-                      field.handleChange(event.target.value);
-                    }}
-                    placeholder="0.00"
-                    type="text"
-                    value={field.state.value}
-                  />
-                  {hasError ? (
-                    <p
-                      className="text-destructive text-xs"
-                      id={amountPaidErrorId}
-                      role="alert"
-                    >
-                      {errorMessage}
-                    </p>
-                  ) : null}
-                </div>
-              );
-            }}
-          </form.Field>
-
-          <div className="grid grid-cols-2 gap-4">
-            <form.Field name="taxRatePercent">
-              {(field) => {
-                const errorMessage = getFieldErrorMessage(
-                  field.state.meta.errors
-                );
-                const hasError = errorMessage !== undefined;
-                return (
-                  <div className="space-y-1.5">
-                    <Label
-                      className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                      htmlFor={taxRateId}
-                    >
-                      TAX (%)
-                    </Label>
-                    <Input
-                      aria-describedby={hasError ? taxRateErrorId : undefined}
-                      aria-invalid={hasError}
-                      autoComplete="off"
-                      className="tabular-nums"
-                      id={taxRateId}
-                      inputMode="decimal"
-                      name={field.name}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => {
-                        field.handleChange(event.target.value);
-                      }}
-                      placeholder="0"
-                      type="text"
-                      value={field.state.value}
-                    />
-                    {hasError ? (
-                      <p
-                        className="text-destructive text-xs"
-                        id={taxRateErrorId}
-                        role="alert"
+              <form.Field name="serviceChargePercent">
+                {(field) => {
+                  const errorMessage = getFieldErrorMessage(
+                    field.state.meta.errors
+                  );
+                  const hasError = errorMessage !== undefined;
+                  return (
+                    <div className="space-y-1.5">
+                      <Label
+                        className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
+                        htmlFor={serviceChargeId}
                       >
-                        {errorMessage}
+                        SERVICE (%)
+                      </Label>
+                      <Input
+                        aria-describedby={
+                          hasError ? serviceChargeErrorId : undefined
+                        }
+                        aria-invalid={hasError}
+                        autoComplete="off"
+                        className="tabular-nums"
+                        id={serviceChargeId}
+                        inputMode="decimal"
+                        name={field.name}
+                        onBlur={field.handleBlur}
+                        onChange={(event) => {
+                          field.handleChange(event.target.value);
+                        }}
+                        placeholder="0"
+                        type="text"
+                        value={field.state.value}
+                      />
+                      {hasError ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id={serviceChargeErrorId}
+                          role="alert"
+                        >
+                          {errorMessage}
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                }}
+              </form.Field>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Separator />
+
+        <form.Subscribe selector={(state) => state.values.participants}>
+          {(participants) => (
+            <form.Field mode="array" name="items">
+              {(itemsField) => {
+                const itemsError = getFieldErrorMessage(
+                  itemsField.state.meta.errors
+                );
+                const canRemove = itemsField.state.value.length > 1;
+
+                return (
+                  <section className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase">
+                        ITEMS
+                      </h2>
+                      <Badge className="tabular-nums" variant="secondary">
+                        {itemsField.state.value.length}
+                      </Badge>
+                    </div>
+
+                    {itemsError === undefined ? null : (
+                      <p className="text-destructive text-xs" role="alert">
+                        {itemsError}
                       </p>
-                    ) : null}
-                  </div>
+                    )}
+
+                    <div className="space-y-3">
+                      {itemsField.state.value.map((item, index) => (
+                        <ItemFields
+                          canRemove={canRemove}
+                          form={form}
+                          index={index}
+                          itemId={item.id}
+                          key={item.id}
+                          onRemove={() => {
+                            if (itemsField.state.value.length > 1) {
+                              itemsField.removeValue(index);
+                            }
+                          }}
+                          participants={participants}
+                        />
+                      ))}
+                    </div>
+
+                    <Button
+                      className="w-full"
+                      onClick={() => {
+                        itemsField.pushValue({
+                          id: crypto.randomUUID(),
+                          name: "",
+                          price: "",
+                          quantity: 1,
+                          consumedBy: [...participants],
+                        });
+                      }}
+                      size="default"
+                      type="button"
+                      variant="outline"
+                    >
+                      <Plus aria-hidden="true" />
+                      <span>add item</span>
+                    </Button>
+                  </section>
                 );
               }}
             </form.Field>
+          )}
+        </form.Subscribe>
 
-            <form.Field name="serviceChargePercent">
-              {(field) => {
-                const errorMessage = getFieldErrorMessage(
-                  field.state.meta.errors
-                );
-                const hasError = errorMessage !== undefined;
-                return (
-                  <div className="space-y-1.5">
-                    <Label
-                      className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                      htmlFor={serviceChargeId}
-                    >
-                      SERVICE (%)
-                    </Label>
-                    <Input
-                      aria-describedby={
-                        hasError ? serviceChargeErrorId : undefined
-                      }
-                      aria-invalid={hasError}
-                      autoComplete="off"
-                      className="tabular-nums"
-                      id={serviceChargeId}
-                      inputMode="decimal"
-                      name={field.name}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => {
-                        field.handleChange(event.target.value);
-                      }}
-                      placeholder="0"
-                      type="text"
-                      value={field.state.value}
-                    />
-                    {hasError ? (
-                      <p
-                        className="text-destructive text-xs"
-                        id={serviceChargeErrorId}
-                        role="alert"
-                      >
-                        {errorMessage}
-                      </p>
-                    ) : null}
-                  </div>
-                );
+        <BillSummaryStrip form={form} />
+
+        <Separator />
+
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <Button className="w-full sm:flex-1" size="lg" type="submit">
+            <Save aria-hidden="true" />
+            <span>{submitLabel}</span>
+          </Button>
+          <Button
+            className="w-full sm:w-auto"
+            onClick={onCancel}
+            size="lg"
+            type="button"
+            variant="outline"
+          >
+            cancel
+          </Button>
+        </div>
+      </form>
+
+      <AlertDialog
+        onOpenChange={(open) => {
+          if (!open && blocker.status === "blocked") {
+            blocker.reset();
+          }
+        }}
+        open={blocker.status === "blocked"}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>discard changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              you have unsaved changes. discard them and leave this page?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                if (blocker.status === "blocked") {
+                  blocker.reset();
+                }
               }}
-            </form.Field>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Separator />
-
-      <form.Subscribe selector={(state) => state.values.participants}>
-        {(participants) => (
-          <form.Field mode="array" name="items">
-            {(itemsField) => {
-              const itemsError = getFieldErrorMessage(
-                itemsField.state.meta.errors
-              );
-
-              return (
-                <section className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase">
-                      ITEMS
-                    </h2>
-                    <Badge className="tabular-nums" variant="secondary">
-                      {itemsField.state.value.length}
-                    </Badge>
-                  </div>
-
-                  {itemsError === undefined ? null : (
-                    <p className="text-destructive text-xs" role="alert">
-                      {itemsError}
-                    </p>
-                  )}
-
-                  <div className="space-y-3">
-                    {itemsField.state.value.map((item, index) => {
-                      const itemNameId = `${formIdPrefix}-item-${item.id}-name`;
-                      const itemNameErrorId = `${itemNameId}-error`;
-                      const itemPriceId = `${formIdPrefix}-item-${item.id}-price`;
-                      const itemPriceErrorId = `${itemPriceId}-error`;
-                      const itemQtyId = `${formIdPrefix}-item-${item.id}-qty`;
-                      const itemQtyErrorId = `${itemQtyId}-error`;
-                      const itemConsumersErrorId = `${formIdPrefix}-item-${item.id}-consumers-error`;
-
-                      return (
-                        <Card className="gap-3" key={item.id} size="sm">
-                          <CardContent className="space-y-3">
-                            <form.Field name={`items[${index}].name`}>
-                              {(nameField) => {
-                                const errorMessage = getFieldErrorMessage(
-                                  nameField.state.meta.errors
-                                );
-                                const hasError = errorMessage !== undefined;
-                                return (
-                                  <div className="space-y-1.5">
-                                    <Label
-                                      className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                                      htmlFor={itemNameId}
-                                    >
-                                      ITEM NAME
-                                    </Label>
-                                    <Input
-                                      aria-describedby={
-                                        hasError ? itemNameErrorId : undefined
-                                      }
-                                      aria-invalid={hasError}
-                                      id={itemNameId}
-                                      name={nameField.name}
-                                      onBlur={nameField.handleBlur}
-                                      onChange={(event) => {
-                                        nameField.handleChange(
-                                          event.target.value
-                                        );
-                                      }}
-                                      placeholder="e.g. Masala Dosa"
-                                      type="text"
-                                      value={nameField.state.value}
-                                    />
-                                    {hasError ? (
-                                      <p
-                                        className="text-destructive text-xs"
-                                        id={itemNameErrorId}
-                                        role="alert"
-                                      >
-                                        {errorMessage}
-                                      </p>
-                                    ) : null}
-                                  </div>
-                                );
-                              }}
-                            </form.Field>
-
-                            <div className="grid grid-cols-2 gap-3">
-                              <form.Field name={`items[${index}].price`}>
-                                {(priceField) => {
-                                  const errorMessage = getFieldErrorMessage(
-                                    priceField.state.meta.errors
-                                  );
-                                  const hasError = errorMessage !== undefined;
-                                  return (
-                                    <div className="space-y-1.5">
-                                      <Label
-                                        className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                                        htmlFor={itemPriceId}
-                                      >
-                                        UNIT PRICE
-                                      </Label>
-                                      <Input
-                                        aria-describedby={
-                                          hasError
-                                            ? itemPriceErrorId
-                                            : undefined
-                                        }
-                                        aria-invalid={hasError}
-                                        autoComplete="off"
-                                        className="tabular-nums"
-                                        id={itemPriceId}
-                                        inputMode="decimal"
-                                        name={priceField.name}
-                                        onBlur={priceField.handleBlur}
-                                        onChange={(event) => {
-                                          priceField.handleChange(
-                                            event.target.value
-                                          );
-                                        }}
-                                        placeholder="0.00"
-                                        type="text"
-                                        value={priceField.state.value}
-                                      />
-                                      {hasError ? (
-                                        <p
-                                          className="text-destructive text-xs"
-                                          id={itemPriceErrorId}
-                                          role="alert"
-                                        >
-                                          {errorMessage}
-                                        </p>
-                                      ) : null}
-                                    </div>
-                                  );
-                                }}
-                              </form.Field>
-
-                              <form.Field name={`items[${index}].quantity`}>
-                                {(qtyField) => {
-                                  const errorMessage = getFieldErrorMessage(
-                                    qtyField.state.meta.errors
-                                  );
-                                  const hasError = errorMessage !== undefined;
-                                  return (
-                                    <div className="space-y-1.5">
-                                      <Label
-                                        className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                                        htmlFor={itemQtyId}
-                                      >
-                                        QTY
-                                      </Label>
-                                      <Input
-                                        aria-describedby={
-                                          hasError ? itemQtyErrorId : undefined
-                                        }
-                                        aria-invalid={hasError}
-                                        className="tabular-nums"
-                                        id={itemQtyId}
-                                        inputMode="numeric"
-                                        min={1}
-                                        name={qtyField.name}
-                                        onBlur={qtyField.handleBlur}
-                                        onChange={(event) => {
-                                          const raw = event.target.value.trim();
-                                          const parsed =
-                                            raw.length === 0 ? 0 : Number(raw);
-                                          qtyField.handleChange(
-                                            Number.isNaN(parsed) ? 0 : parsed
-                                          );
-                                        }}
-                                        step={1}
-                                        type="number"
-                                        value={
-                                          qtyField.state.value > 0
-                                            ? qtyField.state.value
-                                            : ""
-                                        }
-                                      />
-                                      {hasError ? (
-                                        <p
-                                          className="text-destructive text-xs"
-                                          id={itemQtyErrorId}
-                                          role="alert"
-                                        >
-                                          {errorMessage}
-                                        </p>
-                                      ) : null}
-                                    </div>
-                                  );
-                                }}
-                              </form.Field>
-                            </div>
-
-                            <form.Field name={`items[${index}].consumedBy`}>
-                              {(consumersField) => {
-                                const errorMessage = getFieldErrorMessage(
-                                  consumersField.state.meta.errors
-                                );
-                                const hasError = errorMessage !== undefined;
-                                const consumerOptions = mergeUniqueNames(
-                                  participants,
-                                  consumersField.state.value
-                                );
-                                const selectedKeys = new Set(
-                                  consumersField.state.value.map((consumer) =>
-                                    normalizeName(consumer)
-                                  )
-                                );
-                                const allSelected =
-                                  consumerOptions.length > 0 &&
-                                  consumerOptions.every((option) =>
-                                    selectedKeys.has(normalizeName(option))
-                                  );
-
-                                return (
-                                  <fieldset
-                                    aria-describedby={
-                                      hasError
-                                        ? itemConsumersErrorId
-                                        : undefined
-                                    }
-                                    aria-invalid={hasError}
-                                    className="space-y-1.5"
-                                  >
-                                    <legend className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase">
-                                      CONSUMED BY
-                                    </legend>
-
-                                    {consumerOptions.length > 0 ? (
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <Button
-                                          aria-pressed={allSelected}
-                                          className="rounded-full"
-                                          onClick={() => {
-                                            consumersField.handleChange(
-                                              allSelected
-                                                ? []
-                                                : [...consumerOptions]
-                                            );
-                                          }}
-                                          size="xs"
-                                          type="button"
-                                          variant={
-                                            allSelected ? "default" : "outline"
-                                          }
-                                        >
-                                          Everyone
-                                        </Button>
-                                        {consumerOptions.map((option) => {
-                                          const optionKey =
-                                            normalizeName(option);
-                                          const isSelected =
-                                            selectedKeys.has(optionKey);
-                                          return (
-                                            <Button
-                                              aria-pressed={isSelected}
-                                              className="rounded-full"
-                                              key={optionKey}
-                                              onClick={() => {
-                                                if (isSelected) {
-                                                  consumersField.handleChange(
-                                                    consumersField.state.value.filter(
-                                                      (existing) =>
-                                                        normalizeName(
-                                                          existing
-                                                        ) !== optionKey
-                                                    )
-                                                  );
-                                                } else {
-                                                  consumersField.handleChange([
-                                                    ...consumersField.state
-                                                      .value,
-                                                    option,
-                                                  ]);
-                                                }
-                                              }}
-                                              size="xs"
-                                              type="button"
-                                              variant={
-                                                isSelected
-                                                  ? "default"
-                                                  : "outline"
-                                              }
-                                            >
-                                              {option}
-                                            </Button>
-                                          );
-                                        })}
-                                      </div>
-                                    ) : (
-                                      <p className="text-muted-foreground text-xs">
-                                        Add participants above to assign this
-                                        item.
-                                      </p>
-                                    )}
-
-                                    {hasError ? (
-                                      <p
-                                        className="text-destructive text-xs"
-                                        id={itemConsumersErrorId}
-                                        role="alert"
-                                      >
-                                        {errorMessage}
-                                      </p>
-                                    ) : null}
-                                  </fieldset>
-                                );
-                              }}
-                            </form.Field>
-                          </CardContent>
-                        </Card>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            }}
-          </form.Field>
-        )}
-      </form.Subscribe>
-
-      <Separator />
-
-      <div className="flex flex-col gap-2.5 sm:flex-row">
-        <Button className="w-full sm:flex-1" size="lg" type="submit">
-          <Save aria-hidden="true" />
-          <span>{submitLabel}</span>
-        </Button>
-        <Button
-          className="w-full sm:w-auto"
-          onClick={onCancel}
-          size="lg"
-          type="button"
-          variant="outline"
-        >
-          cancel
-        </Button>
-      </div>
-    </form>
+            >
+              keep editing
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (blocker.status === "blocked") {
+                  blocker.proceed();
+                }
+              }}
+              variant="destructive"
+            >
+              discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 };
