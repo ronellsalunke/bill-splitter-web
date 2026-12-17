@@ -10,7 +10,8 @@
     "typecheck": "tsc -b",
     "lint": "oxlint --type-aware --disable-nested-config",
     "format": "oxfmt --write .",
-    "format:check": "oxfmt --check ."
+    "format:check": "oxfmt --check .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -44,6 +45,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "ultracite": "^8.3.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }
