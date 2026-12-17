@@ -7,6 +7,7 @@ import {
   BillItemSchema,
   BillSchema,
   createEmptyBillFormValues,
+  OCRBillResponseToDraft,
   Paise,
   PercentStringToRate,
   RupeeStringToPaise,
@@ -22,6 +23,7 @@ const decodeBillItem = Schema.decodeUnknownSync(BillItemSchema);
 const decodeBill = Schema.decodeUnknownSync(BillSchema);
 const decodeBillForm = Schema.decodeUnknownSync(BillFormToDomain);
 const encodeBillForm = Schema.encodeSync(BillFormToDomain);
+const decodeOcrDraft = Schema.decodeUnknownSync(OCRBillResponseToDraft);
 const BillFormStandardSchema = Schema.toStandardSchemaV1(BillFormValuesSchema);
 const BillJsonSchema = Schema.fromJsonString(BillSchema);
 const decodeBillJson = Schema.decodeUnknownSync(BillJsonSchema);
@@ -529,5 +531,128 @@ describe("BillFormValuesSchema (Standard Schema V1) and BillFormToDomain", () =>
     const formValues = encodeBillForm(legacyBill);
     const roundTripped = decodeBillForm(formValues);
     expect(roundTripped).toEqual(legacyBill);
+  });
+});
+
+describe("OCRBillResponseToDraft schema", () => {
+  it("decodes valid snake_case OCR responses into branded camelCase drafts", () => {
+    const draft = decodeOcrDraft({
+      amount_paid: 189.99,
+      items: [
+        { name: "  Latte  ", price: 180.5, quantity: 1 },
+        { name: "Croissant", price: 95.25, quantity: 2 },
+      ],
+      service_charge: 0.1,
+      tax_rate: 0.05,
+    });
+
+    expect(draft).toEqual({
+      amountPaidPaise: Paise.make(18_999),
+      items: [
+        {
+          name: "Latte",
+          quantity: 1,
+          unitPricePaise: Paise.make(18_050),
+        },
+        {
+          name: "Croissant",
+          quantity: 2,
+          unitPricePaise: Paise.make(9525),
+        },
+      ],
+      serviceCharge: 0.1,
+      taxRate: 0.05,
+    });
+  });
+
+  it("allows empty items and zero amounts permissively", () => {
+    const draft = decodeOcrDraft({
+      amount_paid: 0,
+      items: [],
+      service_charge: 0,
+      tax_rate: 0,
+    });
+
+    expect(draft).toEqual({
+      amountPaidPaise: Paise.make(0),
+      items: [],
+      serviceCharge: 0,
+      taxRate: 0,
+    });
+  });
+
+  it("clamps permissive out-of-range rates (> 1) to 1 and rounds decimal paise safely", () => {
+    const draft = decodeOcrDraft({
+      amount_paid: 19.995,
+      items: [
+        { name: "Water", price: 0.29, quantity: 1 },
+        { name: "Mint", price: 1.005, quantity: 1 },
+        { name: "No double round", price: Number("1.0049999"), quantity: 1 },
+        { name: "Tiny", price: 1e-7, quantity: 1 },
+      ],
+      service_charge: 1.5,
+      tax_rate: 2,
+    });
+
+    expect(draft).toEqual({
+      amountPaidPaise: Paise.make(2000),
+      items: [
+        {
+          name: "Water",
+          quantity: 1,
+          unitPricePaise: Paise.make(29),
+        },
+        {
+          name: "Mint",
+          quantity: 1,
+          unitPricePaise: Paise.make(101),
+        },
+        {
+          name: "No double round",
+          quantity: 1,
+          unitPricePaise: Paise.make(100),
+        },
+        {
+          name: "Tiny",
+          quantity: 1,
+          unitPricePaise: Paise.make(0),
+        },
+      ],
+      serviceCharge: 1,
+      taxRate: 1,
+    });
+  });
+
+  it("rejects negative amounts, non-finite numbers, invalid quantities, and malformed payloads", () => {
+    const invalidPayloads: ReadonlyArray<unknown> = [
+      null,
+      {},
+      { amount_paid: -1, items: [], service_charge: 0, tax_rate: 0 },
+      { amount_paid: Number.NaN, items: [], service_charge: 0, tax_rate: 0 },
+      { amount_paid: 100, items: [], service_charge: -0.1, tax_rate: 0 },
+      { amount_paid: 100, items: [], service_charge: 0, tax_rate: -0.05 },
+      {
+        amount_paid: 100,
+        items: [{ name: "Tea", price: -10, quantity: 1 }],
+        service_charge: 0,
+        tax_rate: 0,
+      },
+      {
+        amount_paid: 100,
+        items: [{ name: "Tea", price: 10, quantity: 0 }],
+        service_charge: 0,
+        tax_rate: 0,
+      },
+      {
+        amount_paid: 100,
+        items: [{ name: "Tea", price: 10, quantity: 1.5 }],
+        service_charge: 0,
+        tax_rate: 0,
+      },
+    ];
+
+    for (const payload of invalidPayloads) {
+      expect(() => decodeOcrDraft(payload)).toThrow();
+    }
   });
 });

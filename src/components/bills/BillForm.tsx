@@ -2,6 +2,7 @@ import { useBlocker } from "@tanstack/react-router";
 import { Schema } from "effect";
 import { Plus, Save } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { BillSummaryStrip } from "@/components/bills/BillSummaryStrip";
 import { ItemFields } from "@/components/bills/ItemFields";
@@ -33,11 +34,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { BillFormToDomain, createEmptyBillFormValues } from "@/domain/schemas";
-import type { Bill, BillFormValues } from "@/domain/schemas";
+import {
+  BillFormToDomain,
+  createEmptyBillFormValues,
+  PercentStringToRate,
+  RupeeStringToPaise,
+} from "@/domain/schemas";
+import type {
+  Bill,
+  BillFormValues,
+  BillItemFormValues,
+  OCRBillDraft,
+} from "@/domain/schemas";
 import { normalizeName } from "@/domain/split-engine";
 
 const decodeBillFromForm = Schema.decodeUnknownSync(BillFormToDomain);
+const encodeRupee = Schema.encodeSync(RupeeStringToPaise);
+const encodePercent = Schema.encodeSync(PercentStringToRate);
 
 export interface BillFormProps {
   readonly initialValues?: BillFormValues;
@@ -47,6 +60,9 @@ export interface BillFormProps {
     meta: { readonly isDefaultValue: boolean }
   ) => void;
   readonly onCancel: () => void;
+  readonly renderHeader?: (
+    applyOcrDraft: (draft: OCRBillDraft) => void
+  ) => ReactNode;
   readonly submitLabel?: string;
 }
 
@@ -85,6 +101,7 @@ export const BillForm = ({
   outingSuggestions,
   onSubmitBill,
   onCancel,
+  renderHeader,
   submitLabel = "save bill",
 }: BillFormProps) => {
   const formIdPrefix = useId();
@@ -154,8 +171,40 @@ export const BillForm = ({
     form.setFieldValue("items", nextItems);
   };
 
+  const handleApplyOcrDraft = (draft: OCRBillDraft): void => {
+    const currentParticipants = form.getFieldValue("participants");
+    const nextItems: Array<BillItemFormValues> =
+      draft.items.length > 0
+        ? draft.items.map((item) => ({
+            consumedBy: [...currentParticipants],
+            id: crypto.randomUUID(),
+            name: item.name,
+            price: encodeRupee(item.unitPricePaise),
+            quantity: item.quantity,
+          }))
+        : [
+            {
+              consumedBy: [...currentParticipants],
+              id: crypto.randomUUID(),
+              name: "",
+              price: "",
+              quantity: 1,
+            },
+          ];
+
+    form.setFieldValue("amountPaid", encodeRupee(draft.amountPaidPaise));
+    form.setFieldValue("taxRatePercent", encodePercent(draft.taxRate));
+    form.setFieldValue(
+      "serviceChargePercent",
+      encodePercent(draft.serviceCharge)
+    );
+    form.setFieldValue("items", nextItems);
+  };
+
   return (
     <>
+      {renderHeader ? renderHeader(handleApplyOcrDraft) : null}
+
       <form
         className="space-y-6"
         noValidate

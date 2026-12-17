@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 import { BillForm } from "@/components/bills/BillForm";
+import { ReceiptUpload } from "@/components/bills/ReceiptUpload";
 import { Button } from "@/components/ui/button";
 import type { Bill } from "@/domain/schemas";
 import { selectOutingParticipants, useBillsStore } from "@/stores/bills-store";
@@ -40,6 +41,9 @@ const NewBillPage = () => {
         onCancel={handleCancel}
         onSubmitBill={handleSubmitBill}
         outingSuggestions={outingSuggestions}
+        renderHeader={(applyOcrDraft) => (
+          <ReceiptUpload onDraftReady={applyOcrDraft} />
+        )}
       />
     </section>
   );

@@ -77,6 +77,114 @@ const PercentRate = Schema.Finite.check(
   Schema.isBetween({ maximum: 1, minimum: 0 })
 );
 
+const NonNegativeFinite = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
+const MAX_SAFE_RUPEES = Number.MAX_SAFE_INTEGER / 100;
+
+const parseExactDecimal = (
+  value: number
+): { readonly digits: string; readonly exponent: number } => {
+  const raw = value.toString().toLowerCase();
+  const [mantissa = "0", expPart] = raw.split("e");
+  const exp = expPart === undefined ? 0 : Math.trunc(Number(expPart));
+  const [whole = "0", frac = ""] = mantissa.split(".");
+  return {
+    digits: `${whole}${frac}`,
+    exponent: exp - frac.length,
+  };
+};
+
+const rupeesNumberToPaise = (rupees: number): number => {
+  if (rupees <= 0) {
+    return 0;
+  }
+  if (rupees >= MAX_SAFE_RUPEES) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  const { digits, exponent } = parseExactDecimal(rupees);
+  const paiseExponent = exponent + 2;
+
+  let paiseBigInt: bigint;
+  if (paiseExponent >= 0) {
+    paiseBigInt = BigInt(digits) * 10n ** BigInt(paiseExponent);
+  } else {
+    const shift = -paiseExponent;
+    const padded = digits.padStart(shift + 1, "0");
+    const splitIndex = padded.length - shift;
+    const integerPart = padded.slice(0, splitIndex);
+    const firstFractionalDigit = Number(padded[splitIndex] ?? "0");
+    paiseBigInt = BigInt(integerPart) + (firstFractionalDigit >= 5 ? 1n : 0n);
+  }
+
+  return paiseBigInt > MAX_SAFE_PAISE
+    ? Number.MAX_SAFE_INTEGER
+    : Number(paiseBigInt);
+};
+
+const clampPercentRate = (rate: number): number =>
+  Math.min(1, Math.max(0, rate));
+
+export const OCRBillItemWireSchema = Schema.Struct({
+  name: Schema.String,
+  price: NonNegativeFinite,
+  quantity: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+});
+export type OCRBillItemWire = typeof OCRBillItemWireSchema.Type;
+
+export const OCRBillResponseSchema = Schema.Struct({
+  items: Schema.Array(OCRBillItemWireSchema),
+  tax_rate: NonNegativeFinite,
+  service_charge: NonNegativeFinite,
+  amount_paid: NonNegativeFinite,
+});
+export type OCRBillResponse = typeof OCRBillResponseSchema.Type;
+
+export const OCRBillDraftItemSchema = Schema.Struct({
+  name: Schema.String,
+  unitPricePaise: Paise,
+  quantity: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+});
+export type OCRBillDraftItem = typeof OCRBillDraftItemSchema.Type;
+
+export const OCRBillDraftSchema = Schema.Struct({
+  items: Schema.Array(OCRBillDraftItemSchema),
+  taxRate: PercentRate,
+  serviceCharge: PercentRate,
+  amountPaidPaise: Paise,
+});
+export type OCRBillDraft = typeof OCRBillDraftSchema.Type;
+
+export const OCRBillResponseToDraft = OCRBillResponseSchema.pipe(
+  Schema.decodeTo(
+    OCRBillDraftSchema,
+    SchemaTransformation.transform<
+      typeof OCRBillDraftSchema.Encoded,
+      OCRBillResponse
+    >({
+      decode: (wire) => ({
+        items: wire.items.map((item) => ({
+          name: item.name.trim(),
+          unitPricePaise: rupeesNumberToPaise(item.price),
+          quantity: item.quantity,
+        })),
+        taxRate: clampPercentRate(wire.tax_rate),
+        serviceCharge: clampPercentRate(wire.service_charge),
+        amountPaidPaise: rupeesNumberToPaise(wire.amount_paid),
+      }),
+      encode: (draft) => ({
+        items: draft.items.map((item) => ({
+          name: item.name,
+          price: item.unitPricePaise / 100,
+          quantity: item.quantity,
+        })),
+        tax_rate: draft.taxRate,
+        service_charge: draft.serviceCharge,
+        amount_paid: draft.amountPaidPaise / 100,
+      }),
+    })
+  )
+);
+
 export const BillItemSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,

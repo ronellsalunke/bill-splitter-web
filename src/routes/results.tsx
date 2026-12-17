@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { Cause, Effect, Exit, Option, Schema } from "effect";
 import { ArrowLeft, Check, ReceiptText, Share2 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { EmptyState } from "@/components/bills/EmptyState";
 import { PaymentPlanCard } from "@/components/results/PaymentPlanCard";
@@ -115,26 +116,23 @@ const ResultsPage = () => {
 
     if (Exit.isSuccess(exit)) {
       if (exit.value === "shared") {
-        setShareFeedback({
-          kind: "status",
-          message: "Shared settlement summary.",
-        });
+        const message = "Shared settlement summary.";
+        setShareFeedback({ kind: "status", message });
+        toast.success(message);
       } else if (exit.value === "copied") {
-        setShareFeedback({
-          kind: "status",
-          message: "Copied settlement summary to clipboard.",
-        });
+        const message = "Copied settlement summary to clipboard.";
+        setShareFeedback({ kind: "status", message });
+        toast.success(message);
       }
       return;
     }
 
     const shareError = Cause.findErrorOption(exit.cause);
-    setShareFeedback({
-      kind: "error",
-      message: Option.isSome(shareError)
-        ? shareError.value.message
-        : "Unable to share or copy settlement summary.",
-    });
+    const errorMessage = Option.isSome(shareError)
+      ? shareError.value.message
+      : "Unable to share or copy settlement summary.";
+    setShareFeedback({ kind: "error", message: errorMessage });
+    toast.error(errorMessage);
   };
 
   return (
