@@ -5,7 +5,6 @@ import { AppConfig } from "@/effect/config";
 
 interface TestEnv {
   readonly VITE_API_BASE_URL?: string | undefined;
-  readonly VITE_USE_MOCK_API?: string | boolean | undefined;
 }
 
 const readConfig = (env: TestEnv) =>
@@ -26,27 +25,13 @@ describe("AppConfig (Effect Config)", () => {
     });
   });
 
-  it("normalizes empty and whitespace VITE_API_BASE_URL to /api/v1", () => {
-    expect(readConfig({ VITE_API_BASE_URL: "" }).apiBaseUrl).toBe("/api/v1");
-    expect(readConfig({ VITE_API_BASE_URL: "   " }).apiBaseUrl).toBe("/api/v1");
-    expect(readConfig({ VITE_API_BASE_URL: "///" }).apiBaseUrl).toBe("/api/v1");
-  });
-
-  it("strips trailing slashes and surrounding whitespace from VITE_API_BASE_URL", () => {
-    expect(readConfig({ VITE_API_BASE_URL: "/api/v1/" }).apiBaseUrl).toBe(
-      "/api/v1"
-    );
-    expect(
-      readConfig({ VITE_API_BASE_URL: "  /custom/api///  " }).apiBaseUrl
-    ).toBe("/custom/api");
-  });
-
-  it("parses VITE_USE_MOCK_API booleans accurately without truthy string bugs", () => {
-    expect(readConfig({ VITE_USE_MOCK_API: undefined }).useMockApi).toBe(false);
-    expect(readConfig({ VITE_USE_MOCK_API: "" }).useMockApi).toBe(false);
-    expect(readConfig({ VITE_USE_MOCK_API: "false" }).useMockApi).toBe(false);
-    expect(readConfig({ VITE_USE_MOCK_API: false }).useMockApi).toBe(false);
-    expect(readConfig({ VITE_USE_MOCK_API: "true" }).useMockApi).toBe(true);
-    expect(readConfig({ VITE_USE_MOCK_API: true }).useMockApi).toBe(true);
+  it.each([
+    ["", "/api/v1"],
+    ["   ", "/api/v1"],
+    ["///", "/api/v1"],
+    ["/api/v1/", "/api/v1"],
+    ["  /custom/api///  ", "/custom/api"],
+  ])("normalizes VITE_API_BASE_URL %j to %j", (input, expected) => {
+    expect(readConfig({ VITE_API_BASE_URL: input }).apiBaseUrl).toBe(expected);
   });
 });

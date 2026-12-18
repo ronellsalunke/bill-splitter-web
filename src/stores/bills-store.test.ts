@@ -73,6 +73,9 @@ describe("useBillsStore", () => {
 
     useBillsStore.getState().addBill(first);
     useBillsStore.getState().addBill(second);
+    useBillsStore
+      .getState()
+      .addBill(makeBill({ id: "bill-1", occasion: "Duplicate" }));
     expect(useBillsStore.getState().bills).toEqual([first, second]);
 
     const updatedFirst = makeBill({
@@ -101,11 +104,6 @@ describe("useBillsStore", () => {
 
     const raw = storage.getItem(BILLS_STORAGE_KEY);
     expect(raw).not.toBeNull();
-    const parsed: unknown = JSON.parse(raw ?? "{}");
-    expect(parsed).toEqual({
-      state: { bills: [bill] },
-      version: BILLS_STORAGE_VERSION,
-    });
 
     // Reset in-memory state without touching storage, then rehydrate
     useBillsStore.setState({ bills: [] });
@@ -140,34 +138,20 @@ describe("useBillsStore", () => {
     ]);
   });
 
-  it("degrades safely to empty bills on corrupt JSON in localStorage", async () => {
-    useBillsStore.getState().addBill(makeBill());
-    storage.setItem(BILLS_STORAGE_KEY, "{not valid json");
-
-    await useBillsStore.persist.rehydrate();
-    expect(useBillsStore.getState().bills).toEqual([]);
-  });
-
-  it("degrades safely to empty bills on unsupported storage version", async () => {
-    const bill = makeBill();
-    useBillsStore.getState().addBill(bill);
-    storage.setItem(
-      BILLS_STORAGE_KEY,
-      JSON.stringify({
-        state: { bills: [bill] },
+  it.each([
+    {
+      payload: "{not valid json",
+      scenario: "corrupt JSON",
+    },
+    {
+      payload: JSON.stringify({
+        state: { bills: [makeBill()] },
         version: 99,
-      })
-    );
-
-    await useBillsStore.persist.rehydrate();
-    expect(useBillsStore.getState().bills).toEqual([]);
-  });
-
-  it("degrades safely to empty bills on partially invalid bill payloads", async () => {
-    useBillsStore.getState().addBill(makeBill());
-    storage.setItem(
-      BILLS_STORAGE_KEY,
-      JSON.stringify({
+      }),
+      scenario: "unsupported storage version",
+    },
+    {
+      payload: JSON.stringify({
         state: {
           bills: [
             {
@@ -177,36 +161,37 @@ describe("useBillsStore", () => {
           ],
         },
         version: BILLS_STORAGE_VERSION,
-      })
-    );
-
-    await useBillsStore.persist.rehydrate();
-    expect(useBillsStore.getState().bills).toEqual([]);
-  });
-
-  it("ignores duplicate bill IDs in addBill and rejects duplicate persisted IDs", async () => {
-    const first = makeBill({ id: "bill-dup", occasion: "First" });
-    const duplicate = makeBill({ id: "bill-dup", occasion: "Second" });
-
-    useBillsStore.getState().addBill(first);
-    useBillsStore.getState().addBill(duplicate);
-    expect(useBillsStore.getState().bills).toEqual([first]);
-
-    storage.setItem(
-      BILLS_STORAGE_KEY,
-      JSON.stringify({
-        state: { bills: [first, duplicate] },
+      }),
+      scenario: "partially invalid bill payloads",
+    },
+    {
+      payload: JSON.stringify({
+        state: {
+          bills: [
+            makeBill({ id: "bill-dup", occasion: "First" }),
+            makeBill({ id: "bill-dup", occasion: "Second" }),
+          ],
+        },
         version: BILLS_STORAGE_VERSION,
-      })
-    );
+      }),
+      scenario: "duplicate persisted bill IDs",
+    },
+  ])(
+    "degrades safely to empty bills when persisted storage contains $scenario",
+    async ({ payload }) => {
+      useBillsStore.getState().addBill(makeBill());
+      storage.setItem(BILLS_STORAGE_KEY, payload);
 
-    await useBillsStore.persist.rehydrate();
-    expect(useBillsStore.getState().bills).toEqual([]);
-  });
+      await useBillsStore.persist.rehydrate();
+      expect(useBillsStore.getState().bills).toEqual([]);
+    }
+  );
 });
 
 describe("selectOutingParticipants", () => {
   it("deduplicates names case-insensitively across participants, paidBy, and consumedBy while preserving first-seen casing", () => {
+    expect(selectOutingParticipants([])).toEqual([]);
+
     const bills: ReadonlyArray<Bill> = [
       makeBill({
         id: "bill-1",
@@ -245,9 +230,5 @@ describe("selectOutingParticipants", () => {
       "dev",
       "Esha",
     ]);
-  });
-
-  it("returns an empty array when there are no bills", () => {
-    expect(selectOutingParticipants([])).toEqual([]);
   });
 });

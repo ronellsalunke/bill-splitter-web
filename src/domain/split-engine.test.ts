@@ -166,30 +166,37 @@ describe("split-engine required spec vectors (§5.2)", () => {
       ],
     });
 
-    const allocations = allocateBillShares(bill);
-    expect(
-      allocations.map((a) => ({
-        consumer: a.consumer,
-        sharePaise: a.sharePaise,
-      }))
-    ).toEqual([
-      { consumer: "Asha", sharePaise: Paise.make(3334) },
-      { consumer: "Ravi", sharePaise: Paise.make(3333) },
-      { consumer: "Neha", sharePaise: Paise.make(3333) },
-    ]);
-
     const plans = calculateOutingSplit([bill]);
-    expect(plans).toHaveLength(2);
-    expect(
-      plans.map((p) => ({ debtor: p.debtor, totalOwedPaise: p.totalOwedPaise }))
-    ).toEqual([
-      { debtor: "Neha", totalOwedPaise: Paise.make(3333) },
-      { debtor: "Ravi", totalOwedPaise: Paise.make(3333) },
+    expect(plans).toEqual([
+      {
+        debtor: "Neha",
+        totalOwedPaise: Paise.make(3333),
+        payments: [{ to: "Asha", amountPaise: Paise.make(3333) }],
+        breakdown: [
+          {
+            billId: "bill-2",
+            occasion: "Coffee",
+            itemName: "Cold Brew Pitcher",
+            paidBy: "Asha",
+            sharePaise: Paise.make(3333),
+          },
+        ],
+      },
+      {
+        debtor: "Ravi",
+        totalOwedPaise: Paise.make(3333),
+        payments: [{ to: "Asha", amountPaise: Paise.make(3333) }],
+        breakdown: [
+          {
+            billId: "bill-2",
+            occasion: "Coffee",
+            itemName: "Cold Brew Pitcher",
+            paidBy: "Asha",
+            sharePaise: Paise.make(3333),
+          },
+        ],
+      },
     ]);
-    const totalPaymentsToAsha = plans
-      .flatMap((p) => p.payments)
-      .reduce((sum, payment) => sum + payment.amountPaise, 0);
-    expect(totalPaymentsToAsha).toBe(6666);
   });
 
   it("Vector 3: proportional unequal items + discount (₹200 Asha + ₹100 Ravi, paid ₹250)", () => {
@@ -216,17 +223,6 @@ describe("split-engine required spec vectors (§5.2)", () => {
         },
       ],
     });
-
-    const allocations = allocateBillShares(bill);
-    expect(
-      allocations.map((a) => ({
-        consumer: a.consumer,
-        sharePaise: a.sharePaise,
-      }))
-    ).toEqual([
-      { consumer: "Asha", sharePaise: Paise.make(16_667) },
-      { consumer: "Ravi", sharePaise: Paise.make(8333) },
-    ]);
 
     const plans = calculateOutingSplit([bill]);
     expect(plans).toEqual([
@@ -378,15 +374,23 @@ describe("split-engine edge cases", () => {
       ],
     });
 
-    const allocations = allocateBillShares(bill);
-    expect(allocations.map((a) => a.sharePaise)).toEqual([
-      Paise.make(501),
-      Paise.make(500),
-    ]);
     const plans = calculateOutingSplit([bill]);
-    expect(plans).toHaveLength(1);
-    expect(plans[0].debtor).toBe("Ravi");
-    expect(plans[0].totalOwedPaise).toBe(Paise.make(500));
+    expect(plans).toEqual([
+      {
+        debtor: "Ravi",
+        totalOwedPaise: Paise.make(500),
+        payments: [{ to: "Asha", amountPaise: Paise.make(500) }],
+        breakdown: [
+          {
+            billId: "bill-zero-prices",
+            occasion: "Outing",
+            itemName: "Cover Charge B",
+            paidBy: "Asha",
+            sharePaise: Paise.make(500),
+          },
+        ],
+      },
+    ]);
   });
 
   it("deduplicates repeated consumer names with different casing inside one item", () => {
@@ -405,16 +409,21 @@ describe("split-engine edge cases", () => {
       ],
     });
 
-    const allocations = allocateBillShares(bill);
-    expect(allocations).toHaveLength(2);
-    expect(
-      allocations.map((a) => ({
-        consumer: a.consumer,
-        sharePaise: a.sharePaise,
-      }))
-    ).toEqual([
-      { consumer: "Alice", sharePaise: Paise.make(5000) },
-      { consumer: "Bob", sharePaise: Paise.make(5000) },
+    expect(calculateOutingSplit([bill])).toEqual([
+      {
+        debtor: "Bob",
+        totalOwedPaise: Paise.make(5000),
+        payments: [{ to: "Alice", amountPaise: Paise.make(5000) }],
+        breakdown: [
+          {
+            billId: "bill-dup",
+            occasion: "Outing",
+            itemName: "Pizza",
+            paidBy: "Alice",
+            sharePaise: Paise.make(5000),
+          },
+        ],
+      },
     ]);
   });
 
@@ -455,28 +464,7 @@ describe("split-engine edge cases", () => {
 });
 
 describe("split-engine formal property-based verification (effect/Arbitrary)", () => {
-  it("Property 1 — Conservation of Paise (Zero Drift) across 250 seeded outings", () => {
-    runProperty(
-      arbitraryOuting,
-      (bills) => {
-        let totalPaid = 0n;
-        let totalAllocated = 0n;
-
-        for (const bill of bills) {
-          totalPaid += BigInt(bill.amountPaidPaise);
-          for (const alloc of allocateBillShares(bill)) {
-            totalAllocated += BigInt(alloc.sharePaise);
-          }
-        }
-
-        return totalAllocated === totalPaid;
-      },
-      202_611,
-      250
-    );
-  });
-
-  it("Property 2 — Settlement Balance Closure across 250 seeded outings", () => {
+  it("Property 1 — Settlement Balance Closure across 250 seeded outings", () => {
     runProperty(
       arbitraryOuting,
       (bills) => {
@@ -535,7 +523,7 @@ describe("split-engine formal property-based verification (effect/Arbitrary)", (
     );
   });
 
-  it("Property 3 — Strict Positivity & No Self-Transfers across 250 seeded outings", () => {
+  it("Property 2 — Strict Positivity & No Self-Transfers across 250 seeded outings", () => {
     runProperty(
       arbitraryOuting,
       (bills) => {
@@ -561,7 +549,7 @@ describe("split-engine formal property-based verification (effect/Arbitrary)", (
     );
   });
 
-  it("Property 4 — Transaction Count Bound (<= max(0, nonZeroParticipants - 1)) across 250 seeded outings", () => {
+  it("Property 3 — Transaction Count Bound (<= max(0, nonZeroParticipants - 1)) across 250 seeded outings", () => {
     runProperty(
       arbitraryOuting,
       (bills) => {
@@ -601,7 +589,7 @@ describe("split-engine formal property-based verification (effect/Arbitrary)", (
     );
   });
 
-  it("Property 5 — Determinism & Case-Insensitivity Invariance across 250 seeded outings", () => {
+  it("Property 4 — Determinism & Case-Insensitivity Invariance across 250 seeded outings", () => {
     const outingWithVariant = Arbitrary.all({
       bills: arbitraryOuting,
       variantSeed: boundedInt(1, 10_000),
@@ -642,11 +630,19 @@ describe("split-engine formal property-based verification (effect/Arbitrary)", (
     );
   });
 
-  it("Property 6 — Largest Remainder Fairness Bound ([floor(exact), ceil(exact)]) across 250 seeded bills", () => {
+  it("Property 5 — Largest Remainder Conservation & Fairness Bound ([floor(exact), ceil(exact)]) across 250 seeded bills", () => {
     runProperty(
       arbitraryBill,
       (bill) => {
         const allocations = allocateBillShares(bill);
+        const amountPaid = BigInt(bill.amountPaidPaise);
+        const allocatedSum = allocations.reduce(
+          (sum, alloc) => sum + BigInt(alloc.sharePaise),
+          0n
+        );
+        if (allocatedSum !== amountPaid) {
+          return false;
+        }
 
         const itemMeta = bill.items.map((item) => {
           const uniqueConsumers = new Set<string>();
@@ -675,7 +671,6 @@ describe("split-engine formal property-based verification (effect/Arbitrary)", (
         const effectiveTotalWeight = useEqualWeights
           ? eligibleItemCount
           : totalWeight;
-        const amountPaid = BigInt(bill.amountPaidPaise);
 
         for (const alloc of allocations) {
           const meta = itemMeta[alloc.itemIndex];

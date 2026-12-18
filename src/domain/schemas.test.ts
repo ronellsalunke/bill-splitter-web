@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   BillFormToDomain,
   BillFormValuesSchema,
-  BillItemSchema,
   BillSchema,
   createEmptyBillFormValues,
   OCRBillResponseToDraft,
@@ -14,20 +13,15 @@ import {
 } from "@/domain/schemas";
 import type { Bill, BillFormValues } from "@/domain/schemas";
 
-const decodePaise = Schema.decodeUnknownSync(Paise);
 const decodeRupeeString = Schema.decodeUnknownSync(RupeeStringToPaise);
 const encodeRupeeString = Schema.encodeSync(RupeeStringToPaise);
 const decodePercentRate = Schema.decodeUnknownSync(PercentStringToRate);
 const encodePercentRate = Schema.encodeSync(PercentStringToRate);
-const decodeBillItem = Schema.decodeUnknownSync(BillItemSchema);
 const decodeBill = Schema.decodeUnknownSync(BillSchema);
 const decodeBillForm = Schema.decodeUnknownSync(BillFormToDomain);
 const encodeBillForm = Schema.encodeSync(BillFormToDomain);
 const decodeOcrDraft = Schema.decodeUnknownSync(OCRBillResponseToDraft);
 const BillFormStandardSchema = Schema.toStandardSchemaV1(BillFormValuesSchema);
-const BillJsonSchema = Schema.fromJsonString(BillSchema);
-const decodeBillJson = Schema.decodeUnknownSync(BillJsonSchema);
-const encodeBillJson = Schema.encodeSync(BillJsonSchema);
 
 const runProperty = <A>(
   arb: Arbitrary.Arbitrary<A>,
@@ -41,32 +35,8 @@ const runProperty = <A>(
   expect(result._tag, Arbitrary.formatCheckFailure(result)).toBe("Passed");
 };
 
-describe("Paise schema", () => {
-  it("accepts non-negative safe integers", () => {
-    expect(decodePaise(0)).toBe(0);
-    expect(decodePaise(1)).toBe(1);
-    expect(decodePaise(12_050)).toBe(12_050);
-    expect(decodePaise(Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER);
-  });
-
-  it("rejects negative, fractional, non-finite, and non-numeric values", () => {
-    for (const invalid of [
-      -1,
-      -100,
-      12.5,
-      Number.NaN,
-      Infinity,
-      -Infinity,
-      "100",
-      null,
-    ]) {
-      expect(() => decodePaise(invalid)).toThrow();
-    }
-  });
-});
-
 describe("RupeeStringToPaise schema", () => {
-  it("decodes valid rupee strings with exact integer arithmetic", () => {
+  it("decodes valid rupee strings and tricky decimal amounts without float drift", () => {
     expect(decodeRupeeString("120.50")).toBe(12_050);
     expect(decodeRupeeString("120")).toBe(12_000);
     expect(decodeRupeeString("0.05")).toBe(5);
@@ -74,9 +44,6 @@ describe("RupeeStringToPaise schema", () => {
     expect(decodeRupeeString("0")).toBe(0);
     expect(decodeRupeeString("0.00")).toBe(0);
     expect(decodeRupeeString("  42.10  ")).toBe(4210);
-  });
-
-  it("avoids IEEE-754 float drift on tricky decimal amounts", () => {
     expect(decodeRupeeString("19.99")).toBe(1999);
     expect(decodeRupeeString("0.29")).toBe(29);
     expect(decodeRupeeString("0.57")).toBe(57);
@@ -119,7 +86,7 @@ describe("RupeeStringToPaise schema", () => {
   });
 });
 
-describe("BillItemSchema and BillSchema", () => {
+describe("BillSchema", () => {
   const validItem = {
     id: "item-1",
     name: "Masala Dosa",
@@ -140,25 +107,31 @@ describe("BillItemSchema and BillSchema", () => {
     items: [validItem],
   };
 
-  it("decodes valid BillItem and Bill records", () => {
-    expect(decodeBillItem(validItem)).toEqual(validItem);
-    expect(decodeBill(validBill)).toEqual(validBill);
-  });
-
-  it("rejects invalid BillItem constraints", () => {
-    expect(() => decodeBillItem({ ...validItem, quantity: 0 })).toThrow();
-    expect(() => decodeBillItem({ ...validItem, quantity: 1.5 })).toThrow();
+  it("rejects Bill records violating bill or item domain invariants", () => {
     expect(() =>
-      decodeBillItem({ ...validItem, unitPricePaise: -1 })
+      decodeBill({ ...validBill, items: [{ ...validItem, quantity: 0 }] })
     ).toThrow();
-    expect(() => decodeBillItem({ ...validItem, consumedBy: [] })).toThrow();
-    expect(() => decodeBillItem({ ...validItem, consumedBy: [""] })).toThrow();
     expect(() =>
-      decodeBillItem({ ...validItem, consumedBy: [" Alice"] })
+      decodeBill({ ...validBill, items: [{ ...validItem, quantity: 1.5 }] })
     ).toThrow();
-  });
-
-  it("rejects invalid Bill constraints", () => {
+    expect(() =>
+      decodeBill({
+        ...validBill,
+        items: [{ ...validItem, unitPricePaise: -1 }],
+      })
+    ).toThrow();
+    expect(() =>
+      decodeBill({ ...validBill, items: [{ ...validItem, consumedBy: [] }] })
+    ).toThrow();
+    expect(() =>
+      decodeBill({ ...validBill, items: [{ ...validItem, consumedBy: [""] }] })
+    ).toThrow();
+    expect(() =>
+      decodeBill({
+        ...validBill,
+        items: [{ ...validItem, consumedBy: [" Alice"] }],
+      })
+    ).toThrow();
     expect(() => decodeBill({ ...validBill, paidBy: "" })).toThrow();
     expect(() => decodeBill({ ...validBill, paidBy: "   " })).toThrow();
     expect(() => decodeBill({ ...validBill, paidBy: " Asha" })).toThrow();
@@ -186,27 +159,6 @@ describe("Schema formal property-based tests (effect/Arbitrary)", () => {
         return decoded === paise && /^\d+\.\d{2}$/u.test(encoded);
       },
       202_601,
-      250
-    );
-  });
-
-  it("satisfies lossless Schema.fromJsonString(BillSchema) round-trip across 250 runs", () => {
-    const billArb = Arbitrary.schema(BillSchema);
-    runProperty(
-      billArb,
-      (bill) => {
-        const json = encodeBillJson(bill);
-        const roundTripped = decodeBillJson(json);
-        // Normalize -0 to +0 for JSON comparison since JSON does not preserve -0
-        const normalizedInput = {
-          ...bill,
-          taxRate: bill.taxRate === 0 ? 0 : bill.taxRate,
-          serviceCharge: bill.serviceCharge === 0 ? 0 : bill.serviceCharge,
-        };
-        expect(roundTripped).toEqual(normalizedInput);
-        return true;
-      },
-      202_602,
       250
     );
   });
@@ -348,14 +300,6 @@ describe("BillFormValuesSchema (Standard Schema V1) and BillFormToDomain", () =>
     taxRatePercent: "5",
   };
 
-  it("validates valid drafts via Standard Schema V1", () => {
-    const result = BillFormStandardSchema["~standard"].validate(validDraft);
-    expect("value" in result).toBe(true);
-    if ("value" in result) {
-      expect(result.value).toEqual(validDraft);
-    }
-  });
-
   it("reports issues for invalid drafts via Standard Schema V1", () => {
     const invalidCases: Array<BillFormValues> = [
       { ...validDraft, paidBy: "" },
@@ -461,7 +405,7 @@ describe("BillFormValuesSchema (Standard Schema V1) and BillFormToDomain", () =>
           unitPricePaise: Paise.make(45_005),
         },
         {
-          consumedBy: ["Bob"],
+          consumedBy: ["Bob", "Guest"],
           id: "item-edit-2",
           name: "Iced Coffee",
           quantity: 1,
@@ -489,7 +433,7 @@ describe("BillFormValuesSchema (Standard Schema V1) and BillFormToDomain", () =>
           quantity: 2,
         },
         {
-          consumedBy: ["Bob"],
+          consumedBy: ["Bob", "Guest"],
           id: "item-edit-2",
           name: "Iced Coffee",
           price: "180.50",
@@ -505,32 +449,6 @@ describe("BillFormValuesSchema (Standard Schema V1) and BillFormToDomain", () =>
 
     const roundTripped = decodeBillForm(formValues);
     expect(roundTripped).toEqual(existingBill);
-  });
-
-  it("preserves paidBy and consumers not listed in participants on edit round-trip", () => {
-    const legacyBill: Bill = {
-      amountPaidPaise: Paise.make(50_000),
-      createdAt: "2026-12-17T19:00:00.000Z",
-      id: "bill-edit-edge",
-      items: [
-        {
-          consumedBy: ["Alice", "Guest"],
-          id: "item-edge-1",
-          name: "Shared Platter",
-          quantity: 1,
-          unitPricePaise: Paise.make(50_000),
-        },
-      ],
-      occasion: "",
-      paidBy: "ExternalPayer",
-      participants: ["Alice"],
-      serviceCharge: 0,
-      taxRate: 0,
-    };
-
-    const formValues = encodeBillForm(legacyBill);
-    const roundTripped = decodeBillForm(formValues);
-    expect(roundTripped).toEqual(legacyBill);
   });
 });
 

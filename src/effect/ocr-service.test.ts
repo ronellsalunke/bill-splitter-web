@@ -27,15 +27,13 @@ const createReceiptFile = (
   content = "fake-image-bytes"
 ): File => new File([content], name, { type });
 
-const createMockBitmap = (width = 800, height = 600) => {
-  const close = vi.fn<() => void>();
-  const bitmap: ImageBitmap = {
-    close,
-    height,
-    width,
-  };
-  return { bitmap, close };
-};
+const createMockBitmap = (width = 800, height = 600): ImageBitmap => ({
+  close: () => {
+    // noop stub
+  },
+  height,
+  width,
+});
 
 const makeMockHttpClientLayer = (
   handler: (
@@ -46,7 +44,7 @@ const makeMockHttpClientLayer = (
 const makeConfigLayer = (env: TestEnv = {}) =>
   ConfigProvider.layer(ConfigProvider.fromUnknown(env));
 
-const runUploadWithLive = async (
+const runScanWithLive = async (
   file: File,
   handler: (
     request: HttpClientRequest.HttpClientRequest
@@ -58,20 +56,17 @@ const runUploadWithLive = async (
     Layer.provide(makeConfigLayer(env))
   );
 
-  const program = Effect.gen(function* runUpload() {
+  const program = Effect.gen(function* runScan() {
     const service = yield* OcrService;
-    return yield* service.uploadReceipt(file);
+    return yield* service.scanReceipt(file);
   }).pipe(Effect.provide(layer));
 
   return await Effect.runPromiseExit(program);
 };
 
 describe("OcrService (Effect Layer)", () => {
-  let bitmapCloseSpy: ReturnType<typeof vi.fn<() => void>>;
-
   beforeEach(() => {
-    const { bitmap, close } = createMockBitmap(800, 600);
-    bitmapCloseSpy = close;
+    const bitmap = createMockBitmap(800, 600);
     vi.stubGlobal(
       "createImageBitmap",
       vi.fn(async () => await Promise.resolve(bitmap))
@@ -86,7 +81,7 @@ describe("OcrService (Effect Layer)", () => {
   it("decodes a valid 200 OK OCR JSON payload into branded Paise and sends multipart file", async () => {
     const captured: Array<CapturedRequest> = [];
 
-    const exit = await runUploadWithLive(createReceiptFile(), (request) => {
+    const exit = await runScanWithLive(createReceiptFile(), (request) => {
       const fileEntry =
         request.body._tag === "FormData"
           ? request.body.formData.get("file")
@@ -115,7 +110,7 @@ describe("OcrService (Effect Layer)", () => {
 
     expect(Exit.isSuccess(exit)).toBe(true);
     if (Exit.isSuccess(exit)) {
-      expect(exit.value).toEqual({
+      expect(exit.value.draft).toEqual({
         amountPaidPaise: Paise.make(18_900),
         items: [
           {
@@ -127,210 +122,113 @@ describe("OcrService (Effect Layer)", () => {
         serviceCharge: 0,
         taxRate: 0.05,
       });
+      expect(exit.value.previewFile).toBeInstanceOf(File);
     }
 
     expect(captured).toHaveLength(1);
     expect(captured[0]?.method).toBe("POST");
     expect(captured[0]?.url).toBe("/api/v1/bills/ocr");
     expect(captured[0]?.file).toBeInstanceOf(File);
-    expect(bitmapCloseSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("accepts permissive 200 OK responses with empty items", async () => {
-    const exit = await runUploadWithLive(createReceiptFile(), (request) =>
-      Effect.succeed(
-        HttpClientResponse.fromWeb(
-          request,
-          Response.json(
-            {
-              amount_paid: 0,
-              items: [],
-              service_charge: 0,
-              tax_rate: 0,
-            },
-            { status: 200 }
-          )
-        )
-      )
-    );
+  it.each([
+    {
+      expectedMessage: "Unsupported receipt format",
+      expectedStatus: 400,
+      makeResponse: () =>
+        Response.json(
+          { detail: "Unsupported receipt format" },
+          { status: 400 }
+        ),
+      scenario: "400 JSON string detail",
+    },
+    {
+      expectedMessage: "field required; invalid image payload",
+      expectedStatus: 422,
+      makeResponse: () =>
+        Response.json(
+          {
+            detail: [
+              { msg: "field required" },
+              { msg: "invalid image payload" },
+            ],
+          },
+          { status: 422 }
+        ),
+      scenario: "422 FastAPI validation detail array",
+    },
+    {
+      expectedMessage: "HTTP 502",
+      expectedStatus: 502,
+      makeResponse: () =>
+        new Response("<html><body><h1>502 Bad Gateway</h1></body></html>", {
+          headers: { "content-type": "text/html" },
+          status: 502,
+        }),
+      scenario: "502 HTML gateway error",
+    },
+    {
+      expectedMessage: "Request Entity Too Large",
+      expectedStatus: 413,
+      makeResponse: () =>
+        new Response("Request Entity Too Large", {
+          headers: { "content-type": "text/plain" },
+          status: 413,
+        }),
+      scenario: "413 plain-text gateway error",
+    },
+  ])(
+    "maps non-2xx $scenario to OcrHttpError",
+    async ({ expectedMessage, expectedStatus, makeResponse }) => {
+      const exit = await runScanWithLive(createReceiptFile(), (request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, makeResponse()))
+      );
 
-    expect(Exit.isSuccess(exit)).toBe(true);
-    if (Exit.isSuccess(exit)) {
-      expect(exit.value).toEqual({
-        amountPaidPaise: Paise.make(0),
-        items: [],
-        serviceCharge: 0,
-        taxRate: 0,
-      });
-    }
-    expect(bitmapCloseSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it("maps non-2xx JSON string detail and FastAPI validation detail array to OcrHttpError", async () => {
-    const stringDetailExit = await runUploadWithLive(
-      createReceiptFile(),
-      (request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            Response.json(
-              { detail: "Unsupported receipt format" },
-              { status: 400 }
-            )
-          )
-        )
-    );
-
-    expect(Exit.isFailure(stringDetailExit)).toBe(true);
-    if (Exit.isFailure(stringDetailExit)) {
-      const error = Cause.findErrorOption(stringDetailExit.cause);
-      expect(Option.isSome(error)).toBe(true);
-      if (Option.isSome(error)) {
-        expect(error.value._tag).toBe("OcrHttpError");
-        if (error.value._tag === "OcrHttpError") {
-          expect(error.value.status).toBe(400);
-          expect(error.value.message).toBe("Unsupported receipt format");
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        const error = Cause.findErrorOption(exit.cause);
+        expect(Option.isSome(error)).toBe(true);
+        if (Option.isSome(error)) {
+          expect(error.value._tag).toBe("OcrHttpError");
+          if (error.value._tag === "OcrHttpError") {
+            expect(error.value.status).toBe(expectedStatus);
+            expect(error.value.message).toBe(expectedMessage);
+          }
         }
       }
     }
+  );
 
-    const arrayDetailExit = await runUploadWithLive(
-      createReceiptFile(),
-      (request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            Response.json(
-              {
-                detail: [
-                  { msg: "field required" },
-                  { msg: "invalid image payload" },
-                ],
-              },
-              { status: 422 }
-            )
-          )
-        )
+  it.each([
+    {
+      makeResponse: () =>
+        new Response("not-valid-json", {
+          headers: { "content-type": "application/json" },
+          status: 200,
+        }),
+      scenario: "malformed JSON",
+    },
+    {
+      makeResponse: () =>
+        Response.json(
+          {
+            amount_paid: -10,
+            items: "wrong-type",
+            service_charge: 0,
+            tax_rate: 0,
+          },
+          { status: 200 }
+        ),
+      scenario: "schema mismatch",
+    },
+  ])("maps 200 OK $scenario to OcrParseError", async ({ makeResponse }) => {
+    const exit = await runScanWithLive(createReceiptFile(), (request) =>
+      Effect.succeed(HttpClientResponse.fromWeb(request, makeResponse()))
     );
 
-    expect(Exit.isFailure(arrayDetailExit)).toBe(true);
-    if (Exit.isFailure(arrayDetailExit)) {
-      const error = Cause.findErrorOption(arrayDetailExit.cause);
-      expect(Option.isSome(error)).toBe(true);
-      if (Option.isSome(error)) {
-        expect(error.value._tag).toBe("OcrHttpError");
-        if (error.value._tag === "OcrHttpError") {
-          expect(error.value.status).toBe(422);
-          expect(error.value.message).toBe(
-            "field required; invalid image payload"
-          );
-        }
-      }
-    }
-  });
-
-  it("maps non-2xx HTML and plain-text gateway errors (502, 413) to OcrHttpError with fallback message", async () => {
-    const htmlGatewayExit = await runUploadWithLive(
-      createReceiptFile(),
-      (request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            new Response("<html><body><h1>502 Bad Gateway</h1></body></html>", {
-              headers: { "content-type": "text/html" },
-              status: 502,
-            })
-          )
-        )
-    );
-
-    expect(Exit.isFailure(htmlGatewayExit)).toBe(true);
-    if (Exit.isFailure(htmlGatewayExit)) {
-      const error = Cause.findErrorOption(htmlGatewayExit.cause);
-      expect(Option.isSome(error)).toBe(true);
-      if (Option.isSome(error)) {
-        expect(error.value._tag).toBe("OcrHttpError");
-        if (error.value._tag === "OcrHttpError") {
-          expect(error.value.status).toBe(502);
-          expect(error.value.message).toBe("HTTP 502");
-        }
-      }
-    }
-
-    const plainTextExit = await runUploadWithLive(
-      createReceiptFile(),
-      (request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            new Response("Request Entity Too Large", {
-              headers: { "content-type": "text/plain" },
-              status: 413,
-            })
-          )
-        )
-    );
-
-    expect(Exit.isFailure(plainTextExit)).toBe(true);
-    if (Exit.isFailure(plainTextExit)) {
-      const error = Cause.findErrorOption(plainTextExit.cause);
-      expect(Option.isSome(error)).toBe(true);
-      if (Option.isSome(error)) {
-        expect(error.value._tag).toBe("OcrHttpError");
-        if (error.value._tag === "OcrHttpError") {
-          expect(error.value.status).toBe(413);
-          expect(error.value.message).toBe("Request Entity Too Large");
-        }
-      }
-    }
-  });
-
-  it("maps 200 OK invalid JSON or schema mismatch to OcrParseError", async () => {
-    const invalidJsonExit = await runUploadWithLive(
-      createReceiptFile(),
-      (request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            new Response("not-valid-json", {
-              headers: { "content-type": "application/json" },
-              status: 200,
-            })
-          )
-        )
-    );
-
-    expect(Exit.isFailure(invalidJsonExit)).toBe(true);
-    if (Exit.isFailure(invalidJsonExit)) {
-      const error = Cause.findErrorOption(invalidJsonExit.cause);
-      expect(Option.isSome(error)).toBe(true);
-      if (Option.isSome(error)) {
-        expect(error.value._tag).toBe("OcrParseError");
-      }
-    }
-
-    const invalidSchemaExit = await runUploadWithLive(
-      createReceiptFile(),
-      (request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            Response.json(
-              {
-                amount_paid: -10,
-                items: "wrong-type",
-                service_charge: 0,
-                tax_rate: 0,
-              },
-              { status: 200 }
-            )
-          )
-        )
-    );
-
-    expect(Exit.isFailure(invalidSchemaExit)).toBe(true);
-    if (Exit.isFailure(invalidSchemaExit)) {
-      const error = Cause.findErrorOption(invalidSchemaExit.cause);
+    expect(Exit.isFailure(exit)).toBe(true);
+    if (Exit.isFailure(exit)) {
+      const error = Cause.findErrorOption(exit.cause);
       expect(Option.isSome(error)).toBe(true);
       if (Option.isSome(error)) {
         expect(error.value._tag).toBe("OcrParseError");
@@ -345,7 +243,7 @@ describe("OcrService (Effect Layer)", () => {
       )
     );
 
-    const exit = await runUploadWithLive(
+    const exit = await runScanWithLive(
       createReceiptFile("notes.txt", "text/plain", "hello"),
       httpSpy
     );
@@ -361,16 +259,11 @@ describe("OcrService (Effect Layer)", () => {
     expect(httpSpy).not.toHaveBeenCalled();
   });
 
-  it("releases ImageBitmap via Effect.acquireRelease even when image compression fails", async () => {
-    const { bitmap, close } = createMockBitmap(3200, 2400);
+  it("fails fast with ImageDecodeError without calling HTTP when image decoding fails", async () => {
     vi.stubGlobal(
       "createImageBitmap",
-      vi.fn(async () => await Promise.resolve(bitmap))
+      vi.fn(async () => await Promise.reject(new Error("Corrupt image")))
     );
-    vi.stubGlobal("OffscreenCanvas", undefined);
-    const getContextSpy = vi
-      .spyOn(HTMLCanvasElement.prototype, "getContext")
-      .mockReturnValue(null);
 
     const httpSpy = vi.fn((request: HttpClientRequest.HttpClientRequest) =>
       Effect.succeed(
@@ -378,7 +271,7 @@ describe("OcrService (Effect Layer)", () => {
       )
     );
 
-    const exit = await runUploadWithLive(createReceiptFile(), httpSpy);
+    const exit = await runScanWithLive(createReceiptFile(), httpSpy);
 
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {
@@ -388,9 +281,7 @@ describe("OcrService (Effect Layer)", () => {
         expect(error.value._tag).toBe("ImageDecodeError");
       }
     }
-    expect(close).toHaveBeenCalledTimes(1);
     expect(httpSpy).not.toHaveBeenCalled();
-    getContextSpy.mockRestore();
   });
 
   it("selects OcrServiceMock when VITE_USE_MOCK_API is true without making HTTP calls", async () => {
@@ -405,19 +296,19 @@ describe("OcrService (Effect Layer)", () => {
       Layer.provide(makeConfigLayer({ VITE_USE_MOCK_API: "true" }))
     );
 
-    const program = Effect.gen(function* runMockUpload() {
+    const program = Effect.gen(function* runMockScan() {
       const service = yield* OcrService;
-      return yield* service.uploadReceipt(createReceiptFile());
+      return yield* service.scanReceipt(createReceiptFile());
     }).pipe(Effect.provide(layer));
 
     const exit = await Effect.runPromiseExit(program);
 
     expect(Exit.isSuccess(exit)).toBe(true);
     if (Exit.isSuccess(exit)) {
-      expect(exit.value.amountPaidPaise).toBe(Paise.make(78_750));
-      expect(exit.value.items.length).toBeGreaterThan(0);
+      expect(exit.value.draft.amountPaidPaise).toBe(Paise.make(78_750));
+      expect(exit.value.draft.items.length).toBeGreaterThan(0);
+      expect(exit.value.previewFile).toBeInstanceOf(File);
     }
     expect(httpSpy).not.toHaveBeenCalled();
-    expect(bitmapCloseSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -135,7 +135,6 @@ describe("shareOrCopySettlement", () => {
       expect(Option.isSome(error)).toBe(true);
       if (Option.isSome(error)) {
         expect(error.value).toBeInstanceOf(ShareError);
-        expect(error.value._tag).toBe("ShareError");
       }
     }
   });

@@ -68,8 +68,7 @@ describe("ParticipantsBar", () => {
 
     expect(onFormSubmit).not.toHaveBeenCalled();
     expect(onAddSpy).toHaveBeenCalledWith("Alice");
-    const chipLabel = screen.getByText("Alice");
-    expect(chipLabel.textContent).toBe("Alice");
+    expect(screen.getByRole("button", { name: "Remove Alice" })).toBeVisible();
     expect(input).toHaveValue("");
   });
 
