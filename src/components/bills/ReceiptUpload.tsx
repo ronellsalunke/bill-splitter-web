@@ -193,7 +193,7 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
         <div className="flex flex-col items-center gap-3 text-center">
           <ImageIcon
             aria-hidden="true"
-            className="text-muted-foreground/50 size-8"
+            className="text-muted-foreground size-8 opacity-50"
           />
           <p className="text-muted-foreground text-sm">
             drop, paste, or upload a receipt

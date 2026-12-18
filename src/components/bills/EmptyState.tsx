@@ -21,7 +21,7 @@ export const EmptyState = ({
       className
     )}
   >
-    <div className="text-muted-foreground/50">{icon}</div>
+    <div className="text-muted-foreground opacity-50">{icon}</div>
     <p className="text-muted-foreground text-sm">{message}</p>
     {action !== undefined && action !== null ? (
       <div className="pt-2">{action}</div>
