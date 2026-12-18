@@ -1,11 +1,9 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { Cause, Effect, Exit, Option, Schema } from "effect";
-import { ArrowLeft, Check, ReceiptText, Share2 } from "lucide-react";
+import { Effect, Option, Schema } from "effect";
+import { ArrowLeft, ArrowRight, ReceiptText, Share2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { EmptyState } from "@/components/bills/EmptyState";
-import { PaymentPlanCard } from "@/components/results/PaymentPlanCard";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { calculateOutingSplit } from "@/domain/split-engine";
@@ -23,17 +21,9 @@ const ResultsSearchSchema = Schema.Struct({
   ),
 });
 
-interface ShareFeedback {
-  readonly kind: "status" | "error";
-  readonly message: string;
-}
-
 const ResultsPage = () => {
   const { billId } = Route.useSearch();
   const bills = useBillsStore((state) => state.bills);
-  const [shareFeedback, setShareFeedback] = useState<ShareFeedback | null>(
-    null
-  );
   const [isSharing, setIsSharing] = useState(false);
 
   const scopedBill =
@@ -86,22 +76,17 @@ const ResultsPage = () => {
     ? scopedBill.occasion.trim() || scopedBill.paidBy
     : undefined;
   const plans = calculateOutingSplit(targetBills);
-  const hasPlans = plans.length > 0;
-
-  let transferCount = 0;
-  let totalSettledPaise = 0;
-  for (const plan of plans) {
-    transferCount += plan.payments.length;
-    totalSettledPaise += plan.totalOwedPaise;
-  }
-
-  const totalParts = splitMoneyParts(totalSettledPaise);
-  const transferLabel =
-    transferCount === 1 ? "1 transfer" : `${transferCount} transfers`;
+  const transfers = plans.flatMap((plan) =>
+    plan.payments.map((payment) => ({
+      amountPaise: payment.amountPaise,
+      debtor: plan.debtor,
+      to: payment.to,
+    }))
+  );
+  const hasPlans = transfers.length > 0;
 
   const handleShare = async (): Promise<void> => {
     setIsSharing(true);
-    setShareFeedback(null);
 
     const summaryText = formatSettlementText(plans, scopedTitle);
     const shareTitle =
@@ -109,30 +94,8 @@ const ResultsPage = () => {
         ? `Bill Splitter — ${scopedTitle}`
         : "Bill Splitter — Payment Plans";
 
-    const exit = await Effect.runPromiseExit(
-      shareOrCopySettlement(summaryText, shareTitle)
-    );
+    await Effect.runPromiseExit(shareOrCopySettlement(summaryText, shareTitle));
     setIsSharing(false);
-
-    if (Exit.isSuccess(exit)) {
-      if (exit.value === "shared") {
-        const message = "Shared settlement summary.";
-        setShareFeedback({ kind: "status", message });
-        toast.success(message);
-      } else if (exit.value === "copied") {
-        const message = "Copied settlement summary to clipboard.";
-        setShareFeedback({ kind: "status", message });
-        toast.success(message);
-      }
-      return;
-    }
-
-    const shareError = Cause.findErrorOption(exit.cause);
-    const errorMessage = Option.isSome(shareError)
-      ? shareError.value.message
-      : "Unable to share or copy settlement summary.";
-    setShareFeedback({ kind: "error", message: errorMessage });
-    toast.error(errorMessage);
   };
 
   return (
@@ -159,86 +122,64 @@ const ResultsPage = () => {
         </div>
       </div>
 
-      <div className="flex flex-col items-center gap-3 py-4 text-center">
-        <div className="bg-primary text-primary-foreground flex size-14 items-center justify-center rounded-full">
-          <Check aria-hidden="true" className="size-7 stroke-[2.5]" />
-        </div>
-
-        {hasPlans ? (
-          <div className="space-y-1">
-            <p className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase">
-              settlement summary
-            </p>
-            <p className="text-foreground text-sm font-medium tabular-nums">
-              {transferLabel} ·{" "}
-              <span className="font-semibold">{totalParts.whole}</span>
-              <span className="text-muted-foreground">
-                {totalParts.fraction}
-              </span>{" "}
-              total
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            <h2 className="text-foreground text-lg font-medium tracking-tight">
-              all settled up!
-            </h2>
-            <p className="text-muted-foreground text-sm">
-              Everyone is even. No transfers are needed.
-            </p>
-          </div>
-        )}
-      </div>
-
       {hasPlans ? (
-        <div className="space-y-3">
-          {plans.map((plan) => (
-            <PaymentPlanCard key={plan.debtor} plan={plan} />
-          ))}
+        <ul className="space-y-4 py-2">
+          {transfers.map((transfer) => {
+            const amountParts = splitMoneyParts(transfer.amountPaise);
+            return (
+              <li
+                className="flex items-center justify-between gap-4"
+                key={JSON.stringify([transfer.debtor, transfer.to])}
+              >
+                <div className="flex min-w-0 items-center gap-2 text-base font-medium">
+                  <span className="text-foreground truncate">
+                    {transfer.debtor}
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="text-muted-foreground size-4 shrink-0"
+                  />
+                  <span className="sr-only">pays</span>
+                  <span className="text-foreground truncate">
+                    {transfer.to}
+                  </span>
+                </div>
+
+                <p className="shrink-0 text-base font-semibold tracking-tight tabular-nums">
+                  <span className="text-foreground">{amountParts.whole}</span>
+                  <span className="text-muted-foreground font-medium">
+                    {amountParts.fraction}
+                  </span>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="space-y-1 py-8 text-center">
+          <h2 className="text-foreground text-lg font-medium tracking-tight">
+            all settled up!
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Everyone is even. No transfers are needed.
+          </p>
         </div>
-      ) : null}
+      )}
 
       <Separator />
 
-      <div className="space-y-2.5">
-        <div className="flex flex-col gap-2.5 sm:flex-row">
-          <Button
-            className="w-full sm:flex-1"
-            disabled={!hasPlans || isSharing}
-            onClick={() => {
-              void handleShare();
-            }}
-            size="lg"
-            type="button"
-          >
-            <Share2 aria-hidden="true" />
-            <span>{isSharing ? "sharing..." : "share"}</span>
-          </Button>
-          <Button
-            className="w-full sm:w-auto"
-            nativeButton={false}
-            render={<Link to="/" />}
-            size="lg"
-            variant="outline"
-          >
-            back to bills
-          </Button>
-        </div>
-
-        {shareFeedback ? (
-          <p
-            aria-live="polite"
-            className={
-              shareFeedback.kind === "error"
-                ? "text-destructive text-center text-xs sm:text-left"
-                : "text-muted-foreground text-center text-xs sm:text-left"
-            }
-            role={shareFeedback.kind === "error" ? "alert" : "status"}
-          >
-            {shareFeedback.message}
-          </p>
-        ) : null}
-      </div>
+      <Button
+        className="w-full"
+        disabled={!hasPlans || isSharing}
+        onClick={() => {
+          void handleShare();
+        }}
+        size="lg"
+        type="button"
+      >
+        <Share2 aria-hidden="true" />
+        <span>{isSharing ? "sharing..." : "share"}</span>
+      </Button>
     </section>
   );
 };
