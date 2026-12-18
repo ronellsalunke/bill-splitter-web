@@ -1,4 +1,4 @@
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { MinusIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useId } from "react";
 
 import { ConsumersSelect } from "@/components/bills/ConsumersSelect";
@@ -51,7 +51,7 @@ export const ItemFields = ({
             type="button"
             variant="ghost"
           >
-            <Trash2 aria-hidden="true" className="size-3.5" />
+            <TrashIcon aria-hidden="true" className="size-3.5" />
           </Button>
         </div>
 
@@ -171,7 +171,7 @@ export const ItemFields = ({
                       type="button"
                       variant="ghost"
                     >
-                      <Minus aria-hidden="true" className="size-3.5" />
+                      <MinusIcon aria-hidden="true" className="size-3.5" />
                     </Button>
                     <span
                       aria-live="polite"
@@ -189,7 +189,7 @@ export const ItemFields = ({
                       type="button"
                       variant="ghost"
                     >
-                      <Plus aria-hidden="true" className="size-3.5" />
+                      <PlusIcon aria-hidden="true" className="size-3.5" />
                     </Button>
                   </div>
                   {hasError ? (

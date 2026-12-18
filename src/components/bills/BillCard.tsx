@@ -1,7 +1,6 @@
+import { MathOperationsIcon, TrashIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
 
-import { CalculateIcon } from "@/components/icons/AppIcons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import type { Bill } from "@/domain/schemas";
@@ -56,7 +55,7 @@ export const BillCard = ({ bill, onDelete }: BillCardProps) => {
           size="sm"
           variant="secondary"
         >
-          <CalculateIcon aria-hidden="true" />
+          <MathOperationsIcon aria-hidden="true" />
           <span>split</span>
         </Button>
 
@@ -75,7 +74,7 @@ export const BillCard = ({ bill, onDelete }: BillCardProps) => {
           type="button"
           variant="ghost"
         >
-          <Trash2 aria-hidden="true" />
+          <TrashIcon aria-hidden="true" />
         </Button>
       </CardFooter>
     </Card>

@@ -1,6 +1,6 @@
+import { FloppyDiskIcon, PlusIcon } from "@phosphor-icons/react";
 import { useBlocker } from "@tanstack/react-router";
 import { Schema } from "effect";
-import { Plus, Save } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -594,7 +594,7 @@ export const BillForm = ({
                       type="button"
                       variant="outline"
                     >
-                      <Plus aria-hidden="true" />
+                      <PlusIcon aria-hidden="true" />
                       <span>add item</span>
                     </Button>
                   </section>
@@ -610,7 +610,7 @@ export const BillForm = ({
 
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <Button className="w-full sm:flex-1" size="lg" type="submit">
-            <Save aria-hidden="true" />
+            <FloppyDiskIcon aria-hidden="true" />
             <span>{submitLabel}</span>
           </Button>
           <Button

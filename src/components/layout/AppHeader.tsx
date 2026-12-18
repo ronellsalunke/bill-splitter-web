@@ -1,5 +1,5 @@
+import { MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { AppLogoIcon } from "@/components/icons/AppIcons";
@@ -22,12 +22,12 @@ const getNextTheme = (current: ThemePreference): ThemePreference => {
 
 const renderThemeIcon = (preference: ThemePreference) => {
   if (preference === "light") {
-    return <Sun aria-hidden="true" className="size-4" />;
+    return <SunIcon aria-hidden="true" className="size-4" />;
   }
   if (preference === "dark") {
-    return <Moon aria-hidden="true" className="size-4" />;
+    return <MoonIcon aria-hidden="true" className="size-4" />;
   }
-  return <Monitor aria-hidden="true" className="size-4" />;
+  return <MonitorIcon aria-hidden="true" className="size-4" />;
 };
 
 export const AppHeader = () => {

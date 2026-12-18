@@ -1,6 +1,10 @@
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ShareNetworkIcon,
+} from "@phosphor-icons/react";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { Effect, Option, Schema } from "effect";
-import { ArrowLeft, ArrowRight, Share2 } from "lucide-react";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/bills/EmptyState";
@@ -52,7 +56,7 @@ const ResultsPage = () => {
             size="icon-sm"
             variant="ghost"
           >
-            <ArrowLeft aria-hidden="true" />
+            <ArrowLeftIcon aria-hidden="true" />
           </Button>
           <h1 className="text-2xl font-semibold tracking-tight">
             payment plans
@@ -108,7 +112,7 @@ const ResultsPage = () => {
           size="icon-sm"
           variant="ghost"
         >
-          <ArrowLeft aria-hidden="true" />
+          <ArrowLeftIcon aria-hidden="true" />
         </Button>
         <h1 className="text-2xl font-semibold tracking-tight">payment plans</h1>
       </div>
@@ -126,7 +130,7 @@ const ResultsPage = () => {
                   <span className="text-foreground truncate">
                     {transfer.debtor}
                   </span>
-                  <ArrowRight
+                  <ArrowRightIcon
                     aria-hidden="true"
                     className="text-muted-foreground size-4 shrink-0"
                   />
@@ -168,7 +172,7 @@ const ResultsPage = () => {
         size="lg"
         type="button"
       >
-        <Share2 aria-hidden="true" />
+        <ShareNetworkIcon aria-hidden="true" />
         <span>{isSharing ? "sharing..." : "share"}</span>
       </Button>
     </section>

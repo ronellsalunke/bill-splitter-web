@@ -1,5 +1,11 @@
+import {
+  ArrowsClockwiseIcon,
+  CameraIcon,
+  ImageIcon,
+  UploadSimpleIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
-import { Camera, ImageUp, RefreshCw, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -192,7 +198,7 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
       return (
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
-            <ImageUp aria-hidden="true" className="size-5" />
+            <ImageIcon aria-hidden="true" className="size-5" />
           </div>
           <div className="space-y-1">
             <p className="text-foreground text-sm font-medium">
@@ -211,7 +217,7 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
               type="button"
               variant="outline"
             >
-              <Upload aria-hidden="true" />
+              <UploadSimpleIcon aria-hidden="true" />
               <span>scan receipt</span>
             </Button>
             <Button
@@ -222,7 +228,7 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
               type="button"
               variant="ghost"
             >
-              <Camera aria-hidden="true" />
+              <CameraIcon aria-hidden="true" />
               <span>camera</span>
             </Button>
           </div>
@@ -254,7 +260,7 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
             type="button"
             variant="outline"
           >
-            <RefreshCw aria-hidden="true" />
+            <ArrowsClockwiseIcon aria-hidden="true" />
             <span>replace</span>
           </Button>
           <Button
@@ -264,7 +270,7 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
             type="button"
             variant="ghost"
           >
-            <X aria-hidden="true" />
+            <XIcon aria-hidden="true" />
           </Button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -86,7 +86,7 @@ export const ParticipantsBar = ({
           type="button"
           variant="outline"
         >
-          <Plus aria-hidden="true" />
+          <PlusIcon aria-hidden="true" />
         </Button>
       </div>
 
@@ -112,7 +112,7 @@ export const ParticipantsBar = ({
                 }}
                 type="button"
               >
-                <X aria-hidden="true" className="size-3.5" />
+                <XIcon aria-hidden="true" className="size-3.5" />
               </button>
             </span>
           ))}
@@ -135,7 +135,7 @@ export const ParticipantsBar = ({
               type="button"
               variant="outline"
             >
-              <Plus aria-hidden="true" className="size-3" />
+              <PlusIcon aria-hidden="true" className="size-3" />
               <span>{suggestion}</span>
             </Button>
           ))}

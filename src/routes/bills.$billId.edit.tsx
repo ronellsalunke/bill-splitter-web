@@ -1,3 +1,4 @@
+import { ArrowLeftIcon } from "@phosphor-icons/react";
 import {
   createFileRoute,
   Link,
@@ -5,7 +6,6 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import { Option, Schema } from "effect";
-import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
 import { toast } from "sonner";
 
@@ -93,7 +93,7 @@ const EditBillPage = () => {
           size="icon-sm"
           variant="ghost"
         >
-          <ArrowLeft aria-hidden="true" />
+          <ArrowLeftIcon aria-hidden="true" />
         </Button>
         <h1 className="text-2xl font-semibold tracking-tight">edit bill</h1>
       </div>

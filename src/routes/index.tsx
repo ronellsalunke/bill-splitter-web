@@ -1,10 +1,10 @@
+import { MathOperationsIcon, PlusIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { BillCard } from "@/components/bills/BillCard";
 import { EmptyState } from "@/components/bills/EmptyState";
-import { AppLogoIcon, CalculateIcon } from "@/components/icons/AppIcons";
+import { AppLogoIcon } from "@/components/icons/AppIcons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,7 +67,7 @@ const IndexPage = () => {
               size="lg"
               variant="outline"
             >
-              <Plus aria-hidden="true" />
+              <PlusIcon aria-hidden="true" />
               <span>add bill</span>
             </Button>
             <Button
@@ -76,7 +76,7 @@ const IndexPage = () => {
               render={<Link to="/results" />}
               size="lg"
             >
-              <CalculateIcon aria-hidden="true" />
+              <MathOperationsIcon aria-hidden="true" />
               <span>split all</span>
             </Button>
           </div>
@@ -85,7 +85,7 @@ const IndexPage = () => {
         <EmptyState
           action={
             <Button nativeButton={false} render={<Link to="/bills/new" />}>
-              <Plus aria-hidden="true" />
+              <PlusIcon aria-hidden="true" />
               <span>add bill</span>
             </Button>
           }

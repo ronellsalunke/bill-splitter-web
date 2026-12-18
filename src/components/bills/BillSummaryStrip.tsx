@@ -1,5 +1,5 @@
+import { CalculatorIcon } from "@phosphor-icons/react";
 import { Schema } from "effect";
-import { Calculator } from "lucide-react";
 
 import type { BillFormApi } from "@/components/bills/use-bill-form";
 import { Badge } from "@/components/ui/badge";
@@ -116,7 +116,7 @@ export const BillSummaryStrip = ({ form }: BillSummaryStripProps) => (
                   type="button"
                   variant="outline"
                 >
-                  <Calculator aria-hidden="true" />
+                  <CalculatorIcon aria-hidden="true" />
                   <span>use calculated total</span>
                 </Button>
               </div>

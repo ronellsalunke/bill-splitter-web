@@ -1,5 +1,5 @@
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { cn } from "cn";
-import { ChevronDown } from "lucide-react";
 import { useId } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -113,7 +113,7 @@ export const ConsumersSelect = ({
         type="button"
       >
         <span className="truncate">{displayLabel}</span>
-        <ChevronDown
+        <CaretDownIcon
           aria-hidden="true"
           className="text-muted-foreground size-4 shrink-0"
         />
