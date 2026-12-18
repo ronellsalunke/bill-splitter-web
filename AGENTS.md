@@ -2,8 +2,6 @@
 
 ## References
 
-- Product & technical spec: `/home/ronell/projects/StudyGuide/bill-splitter-modern-rewrite-spec-v2.md`
-- Visual reference screenshots (loose adaptation): `/mnt/c/Users/ronell/AndroidStudioProjects/bill_splitter_flutter/screenshots/porting_reference`
 - Effect v4 source of truth: `repos/effect/LLMS.md` and `repos/effect/packages/effect/`. Treat `repos/**` as read-only; never edit files under `repos/`.
 
 ## Invariants

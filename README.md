@@ -1,6 +1,6 @@
 # Bill Splitter Web
 
-Bill Splitter Web splits group expenses across one or more bills in the browser. The split engine calculates settlements locally in branded integer `Paise`. The receipt scanner calls a managed OCR service to pre-fill bill fields.
+A modern frontend for [bill-splitter](https://github.com/ksdfg/bill-splitter).
 
 ## Local setup
 
