@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { Monitor, Moon, ReceiptText, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
+import { AppLogoIcon } from "@/components/icons/AppIcons";
 import { Button } from "@/components/ui/button";
 
 const THEME_CYCLE = ["light", "dark", "system"] as const;
@@ -44,7 +45,7 @@ export const AppHeader = () => {
           className="text-foreground inline-flex items-center gap-2 text-base font-semibold tracking-tight transition-opacity hover:opacity-80"
           to="/"
         >
-          <ReceiptText aria-hidden="true" className="size-5" />
+          <AppLogoIcon aria-hidden="true" className="size-5" />
           <span>bill splitter</span>
         </Link>
         <div className="flex items-center gap-2">

@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Calculator, Plus, ReceiptText } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { BillCard } from "@/components/bills/BillCard";
 import { EmptyState } from "@/components/bills/EmptyState";
+import { AppLogoIcon, CalculateIcon } from "@/components/icons/AppIcons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,7 +16,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useBillsStore } from "@/stores/bills-store";
@@ -45,30 +45,31 @@ const IndexPage = () => {
 
   return (
     <section className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">bills</h1>
-          <Badge className="tabular-nums" variant="secondary">
-            {bills.length}
-          </Badge>
-        </div>
-
-        <Button
-          nativeButton={false}
-          render={<Link to="/bills/new" />}
-          size="default"
-        >
-          <Plus aria-hidden="true" />
-          <span>add bill</span>
-        </Button>
-      </div>
+      <h1 className="sr-only">bills</h1>
 
       {hasBills ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {bills.map((bill) => (
-            <BillCard bill={bill} key={bill.id} onDelete={setPendingDeleteId} />
-          ))}
-        </div>
+        <>
+          <div className="flex justify-end">
+            <Button
+              nativeButton={false}
+              render={<Link to="/bills/new" />}
+              size="default"
+            >
+              <Plus aria-hidden="true" />
+              <span>add bill</span>
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {bills.map((bill) => (
+              <BillCard
+                bill={bill}
+                key={bill.id}
+                onDelete={setPendingDeleteId}
+              />
+            ))}
+          </div>
+        </>
       ) : (
         <EmptyState
           action={
@@ -78,7 +79,7 @@ const IndexPage = () => {
             </Button>
           }
           description="Add your first bill to track expenses and split the outing."
-          icon={<ReceiptText aria-hidden="true" className="size-5" />}
+          icon={<AppLogoIcon aria-hidden="true" className="size-5" />}
           title="no bills yet"
         />
       )}
@@ -93,7 +94,7 @@ const IndexPage = () => {
             render={<Link to="/results" />}
             size="lg"
           >
-            <Calculator aria-hidden="true" />
+            <CalculateIcon aria-hidden="true" />
             <span>split all</span>
           </Button>
         ) : (
@@ -107,7 +108,7 @@ const IndexPage = () => {
               size="lg"
               type="button"
             >
-              <Calculator aria-hidden="true" />
+              <CalculateIcon aria-hidden="true" />
               <span>split all</span>
             </Button>
           </div>
