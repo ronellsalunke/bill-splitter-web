@@ -1,6 +1,5 @@
 import {
   ArrowsClockwiseIcon,
-  CameraIcon,
   ImageIcon,
   UploadSimpleIcon,
   XIcon,
@@ -40,7 +39,6 @@ const isAbortOrInterruptError = (error: unknown): boolean => {
 
 export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const onDraftReadyRef = useRef(onDraftReady);
   const dragDepthRef = useRef(0);
@@ -136,12 +134,9 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
     };
   }, [startScan]);
 
-  const resetFileInputs = (): void => {
+  const resetFileInput = (): void => {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
-    }
-    if (cameraInputRef.current) {
-      cameraInputRef.current.value = "";
     }
   };
 
@@ -149,7 +144,7 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
     event: React.ChangeEvent<HTMLInputElement>
   ): void => {
     const selectedFile = event.target.files?.[0];
-    resetFileInputs();
+    resetFileInput();
     if (selectedFile) {
       startScan(selectedFile);
     }
@@ -158,7 +153,7 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
   const handleClear = (): void => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
-    resetFileInputs();
+    resetFileInput();
     setPreviewUrl(null);
     setPreviewFileName(null);
   };
@@ -197,41 +192,24 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
     if (previewUrl === null) {
       return (
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
-            <ImageIcon aria-hidden="true" className="size-5" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-foreground text-sm font-medium">
-              scan a receipt to pre-fill items and totals
-            </p>
-            <p className="text-muted-foreground text-xs">
-              Drop an image here, choose a photo, or press Ctrl/Cmd+V to paste.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button
-              onClick={() => {
-                fileInputRef.current?.click();
-              }}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
-              <UploadSimpleIcon aria-hidden="true" />
-              <span>scan receipt</span>
-            </Button>
-            <Button
-              onClick={() => {
-                cameraInputRef.current?.click();
-              }}
-              size="sm"
-              type="button"
-              variant="ghost"
-            >
-              <CameraIcon aria-hidden="true" />
-              <span>camera</span>
-            </Button>
-          </div>
+          <ImageIcon
+            aria-hidden="true"
+            className="text-muted-foreground/50 size-8"
+          />
+          <p className="text-muted-foreground text-sm">
+            drop, paste, or upload a receipt
+          </p>
+          <Button
+            onClick={() => {
+              fileInputRef.current?.click();
+            }}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <UploadSimpleIcon aria-hidden="true" />
+            <span>upload</span>
+          </Button>
         </div>
       );
     }
@@ -278,30 +256,13 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
   };
 
   return (
-    <section aria-label="Receipt scanner" className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase">
-          RECEIPT SCAN
-        </h2>
-        <span className="text-muted-foreground text-xs">optional</span>
-      </div>
-
+    <section aria-label="Receipt scanner">
       <input
         accept="image/*"
         aria-hidden="true"
         className="sr-only"
         onChange={handleFileInputChange}
         ref={fileInputRef}
-        tabIndex={-1}
-        type="file"
-      />
-      <input
-        accept="image/*"
-        aria-hidden="true"
-        capture="environment"
-        className="sr-only"
-        onChange={handleFileInputChange}
-        ref={cameraInputRef}
         tabIndex={-1}
         type="file"
       />

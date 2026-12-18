@@ -24,13 +24,7 @@ describe("BillForm", () => {
     const user = userEvent.setup();
     const onSubmitBill = vi.fn<(bill: Bill) => void>();
 
-    render(
-      <BillForm
-        onCancel={noop}
-        onSubmitBill={onSubmitBill}
-        outingSuggestions={[]}
-      />
-    );
+    render(<BillForm onSubmitBill={onSubmitBill} outingSuggestions={[]} />);
 
     await user.click(screen.getByRole("button", { name: /save bill/iu }));
 
@@ -60,9 +54,7 @@ describe("BillForm", () => {
   it("preserves exact string-buffered numeric entry without snapping", async () => {
     const user = userEvent.setup();
 
-    render(
-      <BillForm onCancel={noop} onSubmitBill={noop} outingSuggestions={[]} />
-    );
+    render(<BillForm onSubmitBill={noop} outingSuggestions={[]} />);
 
     const amountInput = screen.getByLabelText(/amount paid/iu);
     await user.type(amountInput, "12.");
@@ -76,9 +68,7 @@ describe("BillForm", () => {
   it("updates Paid by and item consumer options when participants are added", async () => {
     const user = userEvent.setup();
 
-    render(
-      <BillForm onCancel={noop} onSubmitBill={noop} outingSuggestions={[]} />
-    );
+    render(<BillForm onSubmitBill={noop} outingSuggestions={[]} />);
 
     const participantsInput = screen.getByLabelText(/participants/iu);
     await user.type(participantsInput, "Alice{Enter}");
@@ -99,12 +89,10 @@ describe("BillForm", () => {
     expect(screen.getByRole("checkbox", { name: "Bob" })).toBeVisible();
   });
 
-  it("supports item array operations, quantity stepper, summary strip, and use calculated total", async () => {
+  it("supports item array operations and quantity stepper", async () => {
     const user = userEvent.setup();
 
-    render(
-      <BillForm onCancel={noop} onSubmitBill={noop} outingSuggestions={[]} />
-    );
+    render(<BillForm onSubmitBill={noop} outingSuggestions={[]} />);
 
     // Last remaining item cannot be removed; decrease quantity disabled at 1
     expect(screen.getByRole("button", { name: "Remove item" })).toBeDisabled();
@@ -116,20 +104,13 @@ describe("BillForm", () => {
     });
     expect(decreaseBtn).toBeDisabled();
 
-    // Enter price 100 and increase qty to 2 -> subtotal 200
-    await user.type(screen.getByLabelText(/^price$/iu), "100");
+    // Increase qty to 2 -> decrease button enables
     await user.click(increaseBtn);
     expect(decreaseBtn).toBeEnabled();
-    expect(screen.getByText(/subtotal ₹200\.00/iu)).toBeVisible();
 
-    // Decrease qty back to 1 -> decrement disables again and subtotal drops to 100
+    // Decrease qty back to 1 -> decrement disables again
     await user.click(decreaseBtn);
     expect(decreaseBtn).toBeDisabled();
-    expect(screen.getByText(/subtotal ₹100\.00/iu)).toBeVisible();
-
-    // Increase qty back to 2 for multi-item + tax calculation
-    await user.click(increaseBtn);
-    expect(decreaseBtn).toBeEnabled();
 
     // Add a second item -> remove buttons become enabled
     await user.click(screen.getByRole("button", { name: /add item/iu }));
@@ -139,30 +120,6 @@ describe("BillForm", () => {
     expect(removeButtons).toHaveLength(2);
     expect(removeButtons[0]).toBeEnabled();
     expect(removeButtons[1]).toBeEnabled();
-
-    // Fill second item price 50 -> calculated total 250
-    const [, secondPriceInput] = screen.getAllByLabelText(/^price$/iu);
-    expect(secondPriceInput).toBeDefined();
-    if (secondPriceInput !== undefined) {
-      await user.type(secondPriceInput, "50");
-    }
-
-    // Add 10% tax -> 250 + 25 = 275
-    const taxInput = screen.getByLabelText(/tax \(%\)/iu);
-    await user.clear(taxInput);
-    await user.type(taxInput, "10");
-
-    expect(
-      screen.getByText(/subtotal ₹250\.00 \+ tax ₹25\.00 \+ service ₹0\.00/iu)
-    ).toBeVisible();
-    expect(screen.getByText("= ₹275.00")).toBeVisible();
-
-    // Click "use calculated total" -> fills Amount paid with 275.00
-    const useTotalBtn = screen.getByRole("button", {
-      name: /use calculated total/iu,
-    });
-    await user.click(useTotalBtn);
-    expect(screen.getByLabelText(/amount paid/iu)).toHaveValue("275.00");
 
     // Remove second item -> back to 1 item with remove disabled
     const [, secondRemoveBtn] = removeButtons;
@@ -183,13 +140,7 @@ describe("BillForm", () => {
       submittedBills.push(bill);
     });
 
-    render(
-      <BillForm
-        onCancel={noop}
-        onSubmitBill={onSubmitBill}
-        outingSuggestions={[]}
-      />
-    );
+    render(<BillForm onSubmitBill={onSubmitBill} outingSuggestions={[]} />);
 
     const participantsInput = screen.getByLabelText(/participants/iu);
     await user.type(participantsInput, "Asha{Enter}");

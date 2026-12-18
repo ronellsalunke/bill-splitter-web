@@ -1,10 +1,9 @@
 import { FloppyDiskIcon, PlusIcon } from "@phosphor-icons/react";
 import { useBlocker } from "@tanstack/react-router";
 import { Schema } from "effect";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 
-import { BillSummaryStrip } from "@/components/bills/BillSummaryStrip";
 import { ItemFields } from "@/components/bills/ItemFields";
 import { ParticipantsBar } from "@/components/bills/ParticipantsBar";
 import {
@@ -59,7 +58,6 @@ export interface BillFormProps {
     bill: Bill,
     meta: { readonly isDefaultValue: boolean }
   ) => void;
-  readonly onCancel: () => void;
   readonly renderHeader?: (
     applyOcrDraft: (draft: OCRBillDraft) => void
   ) => ReactNode;
@@ -100,7 +98,6 @@ export const BillForm = ({
   initialValues,
   outingSuggestions,
   onSubmitBill,
-  onCancel,
   renderHeader,
   submitLabel = "save bill",
 }: BillFormProps) => {
@@ -109,7 +106,6 @@ export const BillForm = ({
     () => initialValues ?? createEmptyBillFormValues(),
     [initialValues]
   );
-  const [useCustomPayer, setUseCustomPayer] = useState(false);
   const isSavingRef = useRef(false);
 
   const form = useBillForm({
@@ -285,97 +281,46 @@ export const BillForm = ({
                         ? "select person"
                         : "add participants first";
 
-                    const commitCustomPayer = (): void => {
-                      const canonical = resolveCanonicalName(
-                        participants,
-                        field.state.value
-                      );
-                      if (canonical !== field.state.value) {
-                        field.handleChange(canonical);
-                      }
-                      if (canonical.length > 0) {
-                        handleAddParticipant(canonical);
-                      }
-                    };
-
                     return (
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <Label
-                            className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
-                            htmlFor={paidById}
-                          >
-                            PAID BY
-                          </Label>
-                          <button
-                            className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
-                            onClick={() => {
-                              if (useCustomPayer) {
-                                commitCustomPayer();
-                              }
-                              setUseCustomPayer((prev) => !prev);
-                            }}
-                            type="button"
-                          >
-                            {useCustomPayer
-                              ? "choose from participants"
-                              : "enter custom name"}
-                          </button>
-                        </div>
+                        <Label
+                          className="text-muted-foreground text-[11px] font-medium tracking-widest uppercase"
+                          htmlFor={paidById}
+                        >
+                          PAID BY
+                        </Label>
 
-                        {useCustomPayer ? (
-                          <Input
+                        <Select
+                          disabled={payerOptions.length === 0}
+                          name={field.name}
+                          onValueChange={(nextValue) => {
+                            if (typeof nextValue === "string") {
+                              field.handleChange(nextValue);
+                            }
+                          }}
+                          value={resolvedPaidBy || null}
+                        >
+                          <SelectTrigger
                             aria-describedby={
                               hasError ? paidByErrorId : undefined
                             }
                             aria-invalid={hasError}
-                            autoComplete="off"
+                            className="w-full"
                             id={paidById}
-                            name={field.name}
-                            onBlur={() => {
-                              field.handleBlur();
-                              commitCustomPayer();
-                            }}
-                            onChange={(event) => {
-                              field.handleChange(event.target.value);
-                            }}
-                            placeholder="Type payer name..."
-                            type="text"
-                            value={field.state.value}
-                          />
-                        ) : (
-                          <Select
-                            disabled={payerOptions.length === 0}
-                            name={field.name}
-                            onValueChange={(nextValue) => {
-                              if (typeof nextValue === "string") {
-                                field.handleChange(nextValue);
-                              }
-                            }}
-                            value={resolvedPaidBy || null}
                           >
-                            <SelectTrigger
-                              aria-describedby={
-                                hasError ? paidByErrorId : undefined
-                              }
-                              aria-invalid={hasError}
-                              className="w-full"
-                              id={paidById}
-                            >
-                              <SelectValue placeholder={selectPlaceholder} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {payerOptions.map((participant) => (
-                                <SelectItem
-                                  key={normalizeName(participant)}
-                                  value={participant}
-                                >
-                                  {participant}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
+                            <SelectValue placeholder={selectPlaceholder} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {payerOptions.map((participant) => (
+                              <SelectItem
+                                key={normalizeName(participant)}
+                                value={participant}
+                              >
+                                {participant}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
 
                         {hasError ? (
                           <p
@@ -578,25 +523,6 @@ export const BillForm = ({
                         />
                       ))}
                     </div>
-
-                    <Button
-                      className="w-full"
-                      onClick={() => {
-                        itemsField.pushValue({
-                          id: crypto.randomUUID(),
-                          name: "",
-                          price: "",
-                          quantity: 1,
-                          consumedBy: [...participants],
-                        });
-                      }}
-                      size="default"
-                      type="button"
-                      variant="outline"
-                    >
-                      <PlusIcon aria-hidden="true" />
-                      <span>add item</span>
-                    </Button>
                   </section>
                 );
               }}
@@ -604,23 +530,30 @@ export const BillForm = ({
           )}
         </form.Subscribe>
 
-        <BillSummaryStrip form={form} />
-
         <Separator />
 
-        <div className="flex flex-col gap-2.5 sm:flex-row">
-          <Button className="w-full sm:flex-1" size="lg" type="submit">
-            <FloppyDiskIcon aria-hidden="true" />
-            <span>{submitLabel}</span>
-          </Button>
+        <div className="flex items-center gap-2.5 sm:justify-end">
           <Button
-            className="w-full sm:w-auto"
-            onClick={onCancel}
+            className="flex-1 sm:flex-none"
+            onClick={() => {
+              form.pushFieldValue("items", {
+                consumedBy: [...form.getFieldValue("participants")],
+                id: crypto.randomUUID(),
+                name: "",
+                price: "",
+                quantity: 1,
+              });
+            }}
             size="lg"
             type="button"
             variant="outline"
           >
-            cancel
+            <PlusIcon aria-hidden="true" />
+            <span>add item</span>
+          </Button>
+          <Button className="flex-1 sm:flex-none" size="lg" type="submit">
+            <FloppyDiskIcon aria-hidden="true" />
+            <span>{submitLabel}</span>
           </Button>
         </div>
       </form>

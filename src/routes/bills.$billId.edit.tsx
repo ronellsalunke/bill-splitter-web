@@ -79,10 +79,6 @@ const EditBillPage = () => {
     void navigate({ to: "/" });
   };
 
-  const handleCancel = (): void => {
-    void navigate({ to: "/" });
-  };
-
   return (
     <section className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-center gap-2">
@@ -101,7 +97,6 @@ const EditBillPage = () => {
       <BillForm
         initialValues={initialValues}
         key={bill.id}
-        onCancel={handleCancel}
         onSubmitBill={handleSubmitBill}
         outingSuggestions={outingSuggestions}
         submitLabel="save bill"

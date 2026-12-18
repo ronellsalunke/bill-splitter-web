@@ -99,9 +99,11 @@ export const ParticipantsBar = ({
             >
               <span
                 aria-hidden="true"
-                className="bg-primary text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                className="bg-primary text-primary-foreground inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs leading-none font-semibold"
               >
-                {getInitial(name)}
+                <span className="[text-box-edge:cap_alphabetic] [text-box-trim:trim-both]">
+                  {getInitial(name)}
+                </span>
               </span>
               <span className="max-w-36 truncate font-medium">{name}</span>
               <button
