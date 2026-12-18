@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { BillCard } from "@/components/bills/BillCard";
 import { EmptyState } from "@/components/bills/EmptyState";
@@ -40,7 +39,6 @@ const IndexPage = () => {
     }
     deleteBill(pendingDeleteBill.id);
     setPendingDeleteId(null);
-    toast.success("bill deleted");
   };
 
   return (
@@ -49,17 +47,6 @@ const IndexPage = () => {
 
       {hasBills ? (
         <>
-          <div className="flex justify-end">
-            <Button
-              nativeButton={false}
-              render={<Link to="/bills/new" />}
-              size="default"
-            >
-              <Plus aria-hidden="true" />
-              <span>add bill</span>
-            </Button>
-          </div>
-
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {bills.map((bill) => (
               <BillCard
@@ -68,6 +55,30 @@ const IndexPage = () => {
                 onDelete={setPendingDeleteId}
               />
             ))}
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center gap-2.5 sm:justify-end">
+            <Button
+              className="flex-1 sm:flex-none"
+              nativeButton={false}
+              render={<Link to="/bills/new" />}
+              size="lg"
+              variant="outline"
+            >
+              <Plus aria-hidden="true" />
+              <span>add bill</span>
+            </Button>
+            <Button
+              className="flex-1 sm:flex-none"
+              nativeButton={false}
+              render={<Link to="/results" />}
+              size="lg"
+            >
+              <CalculateIcon aria-hidden="true" />
+              <span>split all</span>
+            </Button>
           </div>
         </>
       ) : (
@@ -78,42 +89,10 @@ const IndexPage = () => {
               <span>add bill</span>
             </Button>
           }
-          description="Add your first bill to track expenses and split the outing."
-          icon={<AppLogoIcon aria-hidden="true" className="size-5" />}
-          title="no bills yet"
+          icon={<AppLogoIcon aria-hidden="true" className="size-12" />}
+          message="no bills yet"
         />
       )}
-
-      <Separator />
-
-      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
-        {hasBills ? (
-          <Button
-            className="w-full sm:w-auto"
-            nativeButton={false}
-            render={<Link to="/results" />}
-            size="lg"
-          >
-            <CalculateIcon aria-hidden="true" />
-            <span>split all</span>
-          </Button>
-        ) : (
-          <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-3">
-            <p className="text-muted-foreground text-xs">
-              Add at least one bill to calculate settlements.
-            </p>
-            <Button
-              className="w-full sm:w-auto"
-              disabled
-              size="lg"
-              type="button"
-            >
-              <CalculateIcon aria-hidden="true" />
-              <span>split all</span>
-            </Button>
-          </div>
-        )}
-      </div>
 
       <AlertDialog
         onOpenChange={(open) => {

@@ -1,9 +1,10 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { Effect, Option, Schema } from "effect";
-import { ArrowLeft, ArrowRight, ReceiptText, Share2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Share2 } from "lucide-react";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/bills/EmptyState";
+import { AppLogoIcon } from "@/components/icons/AppIcons";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { calculateOutingSplit } from "@/domain/split-engine";
@@ -64,9 +65,8 @@ const ResultsPage = () => {
               back to bills
             </Button>
           }
-          description="No matching bills are available to settle."
-          icon={<ReceiptText aria-hidden="true" className="size-5" />}
-          title="no bills to settle"
+          icon={<AppLogoIcon aria-hidden="true" className="size-12" />}
+          message="no bills to settle"
         />
       </section>
     );
@@ -110,16 +110,7 @@ const ResultsPage = () => {
         >
           <ArrowLeft aria-hidden="true" />
         </Button>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            payment plans
-          </h1>
-          {scopedTitle !== undefined && scopedTitle.length > 0 ? (
-            <p className="text-muted-foreground truncate text-sm">
-              {scopedTitle}
-            </p>
-          ) : null}
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">payment plans</h1>
       </div>
 
       {hasPlans ? (

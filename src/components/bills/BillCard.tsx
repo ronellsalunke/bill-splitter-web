@@ -50,7 +50,7 @@ export const BillCard = ({ bill, onDelete }: BillCardProps) => {
       <CardFooter className="flex items-center justify-between gap-2 px-4 py-2.5">
         <Button
           aria-label={`Split ${title}`}
-          className="relative z-10"
+          className="relative z-10 hover:bg-emerald-600/15 hover:text-emerald-700 dark:hover:bg-emerald-400/15 dark:hover:text-emerald-300"
           nativeButton={false}
           render={<Link search={{ billId: bill.id }} to="/results" />}
           size="sm"
