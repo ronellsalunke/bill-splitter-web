@@ -10,6 +10,10 @@ dist-ssr/
 .env
 .env.*
 !.env.example
+.dev.vars*
+
+# Cloudflare Workers
+.wrangler/
 
 # Logs and caches
 *.log

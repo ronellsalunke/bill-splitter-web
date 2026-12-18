@@ -22,7 +22,7 @@ See `package.json` for build, test, typecheck, lint, and format scripts.
 
 ## OCR proxy and health check
 
-The managed OCR service enforces origin restrictions. Vite proxies `/api` to `https://bill-splitter.ksdfg.dev` in `dev` and `preview` modes. Production deployments must proxy `/api` to the same upstream origin.
+The managed OCR service enforces origin restrictions. Vite proxies `/api` to `https://bill-splitter.ksdfg.dev` in `dev` and `preview` modes. In production on Cloudflare Workers, `wrangler.jsonc` and `worker/index.ts` proxy `/api/*` to the same upstream origin and serve SPA fallback routes from `./dist`.
 
 Check upstream OCR service health:
 
