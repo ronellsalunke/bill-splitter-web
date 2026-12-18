@@ -41,6 +41,7 @@ export default defineConfig({
         "import/consistent-type-specifier-style": "off",
         "import/no-namespace": "off",
         "jsx-a11y/label-has-associated-control": "off",
+        "jsx-a11y/prefer-tag-over-role": "off",
         "no-use-before-define": "off",
       },
     },

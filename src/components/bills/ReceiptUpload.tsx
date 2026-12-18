@@ -10,7 +10,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import type { OCRBillDraft } from "@/domain/schemas";
 import { formatOcrErrorMessage, isOcrError } from "@/effect/errors";
 import { runScanReceipt } from "@/effect/runtime";
@@ -94,7 +94,6 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
       setPreviewUrl(nextUrl);
       setPreviewFileName(variables.file.name || "pasted-receipt");
       onDraftReadyRef.current(draft);
-      toast.success("receipt scanned");
     },
     retry: 0,
   });
@@ -166,25 +165,25 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
   const renderDropzoneBody = () => {
     if (isPending) {
       return (
-        <output className="block space-y-3">
-          <div className="flex items-center justify-between gap-3">
+        <output className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Spinner
+              aria-hidden="true"
+              className="text-muted-foreground"
+              role={undefined}
+            />
             <p className="text-foreground text-sm font-medium">
               scanning receipt...
             </p>
-            <Button
-              onClick={handleCancelScan}
-              size="sm"
-              type="button"
-              variant="ghost"
-            >
-              cancel
-            </Button>
           </div>
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-4 w-2/3" />
-          </div>
+          <Button
+            onClick={handleCancelScan}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            cancel
+          </Button>
         </output>
       );
     }
@@ -221,12 +220,9 @@ export const ReceiptUpload = ({ onDraftReady }: ReceiptUploadProps) => {
           className="border-border bg-muted h-24 w-20 shrink-0 rounded-md border object-cover"
           src={previewUrl}
         />
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1">
           <p className="text-foreground truncate text-sm font-medium">
             {previewFileName ?? "receipt image"}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Fields pre-filled from receipt. Review and adjust below.
           </p>
         </div>
         <div className="flex items-center gap-2">

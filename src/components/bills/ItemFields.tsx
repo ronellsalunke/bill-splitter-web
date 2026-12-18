@@ -162,6 +162,7 @@ export const ItemFields = ({
                   <div className="border-input dark:bg-input/30 flex h-8 items-center justify-between rounded-lg border px-1">
                     <Button
                       aria-label="Decrease quantity"
+                      className="hover:bg-destructive/10 hover:text-destructive"
                       disabled={quantity <= 1}
                       onClick={() => {
                         qtyField.handleChange(Math.max(1, quantity - 1));
@@ -181,6 +182,7 @@ export const ItemFields = ({
                     </span>
                     <Button
                       aria-label="Increase quantity"
+                      className="hover:bg-emerald-600/15 hover:text-emerald-700 dark:hover:bg-emerald-400/15 dark:hover:text-emerald-300"
                       onClick={() => {
                         qtyField.handleChange(quantity + 1);
                         qtyField.handleBlur();
