@@ -50,6 +50,7 @@
 }
 
 :root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -127,5 +128,169 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+@keyframes qty-slide-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(35%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qty-slide-out-up {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-35%);
+  }
+}
+
+@keyframes qty-slide-in-down {
+  from {
+    opacity: 0;
+    transform: translateY(-35%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qty-slide-out-down {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(35%);
+  }
+}
+
+@keyframes qty-fade-reduced {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.qty-digit-in-up {
+  animation: qty-slide-in-up 150ms var(--ease-out) both;
+}
+
+.qty-digit-out-up {
+  animation: qty-slide-out-up 150ms var(--ease-out) forwards;
+}
+
+.qty-digit-in-down {
+  animation: qty-slide-in-down 150ms var(--ease-out) both;
+}
+
+.qty-digit-out-down {
+  animation: qty-slide-out-down 150ms var(--ease-out) forwards;
+}
+
+.qty-btn-tactile {
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+
+.qty-btn-tactile:active:not(:disabled) {
+  transform: scale(0.95);
+  translate: none;
+}
+
+.qty-btn-tactile-dec:active:not(:disabled) {
+  background-color: color-mix(in oklch, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+}
+
+.qty-btn-tactile-inc:active:not(:disabled) {
+  background-color: oklch(0.596 0.145 163.225 / 15%);
+  color: oklch(0.508 0.118 165.612);
+}
+
+.dark .qty-btn-tactile-inc:active:not(:disabled) {
+  background-color: oklch(0.765 0.177 163.223 / 15%);
+  color: oklch(0.845 0.143 164.978);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .qty-btn-tactile-dec:hover:not(:disabled) {
+    background-color: color-mix(in oklch, var(--destructive) 10%, transparent);
+    color: var(--destructive);
+  }
+
+  .qty-btn-tactile-inc:hover:not(:disabled) {
+    background-color: oklch(0.596 0.145 163.225 / 15%);
+    color: oklch(0.508 0.118 165.612);
+  }
+
+  .dark .qty-btn-tactile-inc:hover:not(:disabled) {
+    background-color: oklch(0.765 0.177 163.223 / 15%);
+    color: oklch(0.845 0.143 164.978);
+  }
+}
+
+.qty-btn-floor {
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+
+.qty-btn-floor svg {
+  transition: transform 160ms var(--ease-out);
+}
+
+.qty-btn-floor:disabled {
+  opacity: 0.35;
+}
+
+.qty-btn-floor:disabled svg {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qty-digit-in-up,
+  .qty-digit-in-down {
+    animation: qty-fade-reduced 120ms var(--ease-out) both;
+  }
+
+  .qty-digit-out-up,
+  .qty-digit-out-down {
+    display: none;
+  }
+
+  .qty-btn-tactile {
+    transition:
+      background-color 120ms var(--ease-out),
+      color 120ms var(--ease-out);
+  }
+
+  .qty-btn-tactile:active:not(:disabled) {
+    transform: none;
+    translate: none;
+  }
+
+  .qty-btn-floor {
+    transition: opacity 120ms var(--ease-out);
+  }
+
+  .qty-btn-floor:disabled svg {
+    transform: none;
   }
 }
